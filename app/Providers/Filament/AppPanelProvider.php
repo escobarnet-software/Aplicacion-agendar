@@ -4,6 +4,11 @@ namespace App\Providers\Filament;
 
 use App\Filament\App\Pages\Auth\RegisterBusiness;
 use App\Filament\App\Pages\Dashboard;
+use App\Filament\App\Widgets\BusinessStats;
+use App\Filament\App\Widgets\NoShowTrendChart;
+use App\Filament\App\Widgets\RecoveredAppointments;
+use App\Filament\App\Widgets\RevenueByServiceChart;
+use App\Filament\App\Widgets\TodayAppointments;
 use App\Http\Middleware\EnsureBusinessOnboarded;
 use App\Http\Middleware\SetCurrentBusiness;
 use App\Models\Business;
@@ -60,9 +65,14 @@ class AppPanelProvider extends PanelProvider
             ])
             ->discoverResources(in: app_path('Filament/App/Resources'), for: 'App\\Filament\\App\\Resources')
             ->discoverPages(in: app_path('Filament/App/Pages'), for: 'App\\Filament\\App\\Pages')
-            ->discoverWidgets(in: app_path('Filament/App/Widgets'), for: 'App\\Filament\\App\\Widgets')
             ->pages([Dashboard::class])
-            ->widgets([])
+            ->widgets([
+                RecoveredAppointments::class,
+                BusinessStats::class,
+                RevenueByServiceChart::class,
+                NoShowTrendChart::class,
+                TodayAppointments::class,
+            ])
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('pwa.head', ['context' => 'panel']))
             ->renderHook(PanelsRenderHook::BODY_START, fn () => view('filament.app.subscription-banner'))
             ->middleware([
