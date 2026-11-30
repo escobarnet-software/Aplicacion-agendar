@@ -1,9 +1,34 @@
 @import 'tailwindcss';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+@source '../../app/Livewire/**/*.php';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+    --color-ink: #0b0c0e;
+    --color-paper: #f6f7f9;
+}
+
+/* Color de marca de cada negocio: --brand se define en el layout. */
+@layer base {
+    html { -webkit-tap-highlight-color: transparent; text-size-adjust: 100%; }
+    body { font-feature-settings: 'tnum' 0; }
+    :focus-visible { outline: 2px solid var(--brand, #1d4ed8); outline-offset: 2px; }
+}
+
+@layer components {
+    .press { transition: transform 120ms ease-out, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
+    .press:active { transform: scale(0.97); }
+    .brand-bg { background-color: var(--brand); color: var(--brand-ink); }
+    .brand-text { color: var(--brand-strong); }
+    .brand-ring { box-shadow: inset 0 0 0 2px var(--brand); }
+    .field { width: 100%; height: 48px; border-radius: 12px; border: 1px solid #d5d9e0; background: #fff; padding: 0 14px; font-size: 16px; color: var(--color-ink); }
+    .field:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand) 20%, transparent); }
+    .field[aria-invalid='true'] { border-color: #dc2626; }
+    .enter { animation: enter 260ms cubic-bezier(.2, .7, .2, 1) both; }
+    @keyframes enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .skeleton { background: linear-gradient(90deg, #eceef2 25%, #f5f6f8 37%, #eceef2 63%); background-size: 400% 100%; animation: shimmer 1.2s ease infinite; border-radius: 10px; }
+    @keyframes shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+    @media (prefers-reduced-motion: reduce) { .enter, .skeleton { animation: none; } .press:active { transform: none; } }
+    @media (hover: hover) { .hover-lift:hover { transform: translateY(-1px); border-color: #c4c9d2; } }
 }
