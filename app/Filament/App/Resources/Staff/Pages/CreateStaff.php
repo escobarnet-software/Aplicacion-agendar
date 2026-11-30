@@ -18,7 +18,7 @@ class CreateStaff extends CreateRecord
             Notification::make()
                 ->danger()
                 ->title('Llegó al límite de profesionales de su plan')
-                ->body('Cámbiese a un plan superior para agregar más profesionales.')
+                ->body('Puede agregar un profesional extra por $'.number_format(app(PlanLimitService::class)->extraStaffPrice(Filament::getTenant()), 2).' al mes desde «Mi plan», o subir de plan.')
                 ->persistent()
                 ->send();
 

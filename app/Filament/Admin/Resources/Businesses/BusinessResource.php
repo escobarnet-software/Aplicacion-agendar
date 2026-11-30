@@ -7,7 +7,9 @@ use App\Enums\SubscriptionState;
 use App\Filament\Admin\Resources\Businesses\Pages\ListBusinesses;
 use App\Filament\Admin\Resources\Businesses\Pages\ViewBusiness;
 use App\Models\Business;
+use App\Models\MessagePack;
 use App\Models\Plan;
+use App\Services\AuditLogger;
 use App\Services\PlanLimitService;
 use App\Services\SubscriptionService;
 use App\Support\Phone;
@@ -71,6 +73,9 @@ class BusinessResource extends Resource
                 TextEntry::make('plan.name')->label('Plan'),
                 TextEntry::make('state')->label('Estado')->badge()->state(fn (Business $r) => $r->subscriptionState()),
                 TextEntry::make('access')->label('Acceso hasta')->state(fn (Business $r) => app(SubscriptionService::class)->accessEndsAt($r)?->format('d/m/Y')),
+                TextEntry::make('extra_staff')->label('Profesionales extra'),
+                TextEntry::make('monthly')->label('Total mensual')->state(fn (Business $r) => '$'.number_format(app(PlanLimitService::class)->monthlyTotal($r), 2)),
+                TextEntry::make('credits')->label('Mensajes extra disponibles')->state(fn (Business $r) => number_format(app(PlanLimitService::class)->creditBalance($r))),
                 TextEntry::make('messages')->label('Mensajes del mes')->state(fn (Business $r) => app(PlanLimitService::class)->messagesUsed($r).' de '.app(PlanLimitService::class)->messageLimit($r)),
                 TextEntry::make('suspension_reason')->label('Motivo de suspensión')->visible(fn (Business $r) => $r->suspended_at !== null),
             ]),
@@ -108,6 +113,8 @@ class BusinessResource extends Resource
                 ActionGroup::make([
                     ViewAction::make(),
                     static::paymentAction(),
+                    static::sellPackAction(),
+                    static::extraStaffAction(),
                     Impersonate::make()
                         ->label('Entrar como el negocio')
                         ->impersonateRecord(fn (Business $record) => $record->owner)
@@ -125,12 +132,12 @@ class BusinessResource extends Resource
             ->icon(Heroicon::OutlinedBanknotes)
             ->color('success')
             ->modalHeading(fn (Business $record) => 'Registrar pago de '.$record->name)
-            ->fillForm(fn (Business $record) => ['plan_id' => $record->plan_id, 'months' => 1, 'amount' => $record->plan?->monthly_price, 'method' => PaymentMethod::Transfer->value])
+            ->fillForm(fn (Business $record) => ['plan_id' => $record->plan_id, 'months' => 1, 'amount' => app(PlanLimitService::class)->monthlyTotal($record), 'method' => PaymentMethod::Transfer->value])
             ->schema([
                 Select::make('plan_id')->label('Plan')->options(Plan::orderBy('sort_order')->pluck('name', 'id'))->required()->live()
-                    ->afterStateUpdated(fn ($state, $set, $get) => $set('amount', (float) Plan::find($state)?->monthly_price * (int) $get('months'))),
+                    ->afterStateUpdated(fn ($state, $set, $get, Business $record) => $set('amount', ((float) Plan::find($state)?->monthly_price + $record->extra_staff * (float) Plan::find($state)?->extra_staff_price) * (int) $get('months'))),
                 Select::make('months')->label('Meses pagados')->options([1 => '1 mes', 2 => '2 meses', 3 => '3 meses', 6 => '6 meses', 12 => '12 meses'])->required()->live()
-                    ->afterStateUpdated(fn ($state, $set, $get) => $set('amount', (float) Plan::find($get('plan_id'))?->monthly_price * (int) $state)),
+                    ->afterStateUpdated(fn ($state, $set, $get, Business $record) => $set('amount', ((float) Plan::find($get('plan_id'))?->monthly_price + $record->extra_staff * (float) Plan::find($get('plan_id'))?->extra_staff_price) * (int) $state)),
                 TextInput::make('amount')->label('Monto recibido')->prefix('$')->numeric()->required()->minValue(0),
                 Select::make('method')->label('Método')->options(PaymentMethod::class)->required(),
                 TextInput::make('reference')->label('Referencia o número de comprobante')->maxLength(120),
@@ -144,6 +151,45 @@ class BusinessResource extends Resource
 
                 Notification::make()->success()->title('Pago registrado')
                     ->body('Acceso activo hasta el '.$payment->period_end->format('d/m/Y').'.')->send();
+            });
+    }
+
+    public static function sellPackAction(): Action
+    {
+        return Action::make('sellPack')
+            ->label('Vender paquete de mensajes')
+            ->icon(Heroicon::OutlinedChatBubbleLeftEllipsis)
+            ->color('info')
+            ->schema([
+                Select::make('pack_id')->label('Paquete')->required()->native(false)
+                    ->options(fn () => MessagePack::where('is_active', true)->orderBy('sort_order')->get()
+                        ->mapWithKeys(fn (MessagePack $p) => [$p->id => "{$p->name}: {$p->messages} mensajes por $".number_format((float) $p->price, 2)])),
+                TextInput::make('reference')->label('Referencia del pago')->maxLength(120),
+            ])
+            ->action(function (Business $record, array $data) {
+                $credit = app(PlanLimitService::class)->addCredit($record, MessagePack::findOrFail($data['pack_id']), $data['reference'] ?? null, auth()->user());
+                Notification::make()->success()->title('Paquete registrado')
+                    ->body($credit->messages.' mensajes disponibles hasta el '.$credit->expires_at->format('d/m/Y').'.')->send();
+            });
+    }
+
+    public static function extraStaffAction(): Action
+    {
+        return Action::make('extraStaff')
+            ->label('Profesionales extra')
+            ->icon(Heroicon::OutlinedUserPlus)
+            ->color('gray')
+            ->fillForm(fn (Business $record) => ['extra_staff' => $record->extra_staff])
+            ->schema(fn (Business $record) => [
+                TextInput::make('extra_staff')->label('Profesionales extra contratados')->numeric()->minValue(0)->maxValue(100)->required()
+                    ->helperText('Cada uno cuesta $'.number_format(app(PlanLimitService::class)->extraStaffPrice($record), 2).' al mes, sumado al plan '.($record->plan?->name ?? '').'.'),
+            ])
+            ->action(function (Business $record, array $data) {
+                $before = $record->extra_staff;
+                $record->forceFill(['extra_staff' => (int) $data['extra_staff']])->save();
+                app(AuditLogger::class)->log('plan.profesionales_extra', $record, ['antes' => $before, 'despues' => (int) $data['extra_staff']], $record);
+                Notification::make()->success()->title('Profesionales extra actualizados')
+                    ->body('Nuevo total mensual: $'.number_format(app(PlanLimitService::class)->monthlyTotal($record->fresh('plan')), 2))->send();
             });
     }
 
@@ -169,6 +215,11 @@ class BusinessResource extends Resource
             ->visible(fn (Business $record) => $record->suspended_at !== null)
             ->requiresConfirmation()
             ->action(fn (Business $record) => app(SubscriptionService::class)->reactivate($record));
+    }
+
+    public static function getRelations(): array
+    {
+        return [RelationManagers\MessageCreditsRelationManager::class];
     }
 
     public static function getPages(): array

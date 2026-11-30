@@ -15,7 +15,7 @@ class MessageLog extends Model
 
     protected $fillable = [
         'business_id', 'appointment_id', 'customer_id', 'channel', 'direction', 'template', 'to',
-        'status', 'provider_message_id', 'estimated_cost', 'attempts', 'response', 'error',
+        'status', 'provider_message_id', 'estimated_cost', 'charged_to', 'attempts', 'response', 'error',
     ];
 
     protected function casts(): array

@@ -81,10 +81,16 @@ class SendAppointmentMessage implements ShouldQueue
             }
 
             // El cupo se reserva una sola vez por mensaje (no en cada reintento).
-            if ((int) $log->attempts === 0 && ! $limits->reserveMessage($business)) {
-                $log->update(['status' => MessageStatus::BlockedByLimit, 'error' => 'Se alcanzó el límite de mensajes del plan.']);
+            if ((int) $log->attempts === 0) {
+                $charged = $limits->reserveMessage($business);
 
-                return;
+                if ($charged === null) {
+                    $log->update(['status' => MessageStatus::BlockedByLimit, 'error' => 'Se acabaron los mensajes del plan y los paquetes extra.']);
+
+                    return;
+                }
+
+                $log->charged_to = $charged;
             }
 
             $result = $channel->sendTemplate($business, $composer->compose($appointment, $this->template));
@@ -114,7 +120,7 @@ class SendAppointmentMessage implements ShouldQueue
             }
 
             // Falla definitiva: el mensaje no salió, se devuelve al cupo.
-            $limits->releaseMessage($business);
+            $limits->releaseMessage($business, $log->charged_to);
         });
     }
 

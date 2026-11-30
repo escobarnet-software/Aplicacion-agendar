@@ -17,8 +17,11 @@
         <x-filament::section>
             <p class="text-sm text-gray-500 dark:text-gray-400">Profesionales activos</p>
             <p class="mt-1 text-2xl font-semibold tabular-nums text-gray-950 dark:text-white">
-                {{ $staffUsed }} <span class="text-base font-normal text-gray-500">de {{ $business->plan?->max_staff ?? 0 }}</span>
+                {{ $staffUsed }} <span class="text-base font-normal text-gray-500">de {{ $staffLimit }}</span>
             </p>
+            @if ($business->extra_staff > 0)
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Incluye {{ $business->extra_staff }} {{ $business->extra_staff === 1 ? 'extra' : 'extras' }} · total ${{ number_format($monthlyTotal, 2) }} al mes</p>
+            @endif
         </x-filament::section>
 
         <x-filament::section>
@@ -26,6 +29,39 @@
             <p class="mt-1 text-2xl font-semibold tabular-nums text-gray-950 dark:text-white">
                 {{ number_format($messagesUsed) }} <span class="text-base font-normal text-gray-500">de {{ number_format($business->plan?->max_messages_per_month ?? 0) }}</span>
             </p>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Mensajes extra disponibles: <strong class="tabular-nums text-gray-950 dark:text-white">{{ number_format($creditBalance) }}</strong></p>
+        </x-filament::section>
+    </div>
+
+
+    {{-- Extras --}}
+    <div class="grid gap-4 lg:grid-cols-2">
+        <x-filament::section heading="¿Necesita otro profesional?" icon="heroicon-o-user-plus">
+            <p class="text-sm text-gray-700 dark:text-gray-300">Agregue profesionales a su plan por <strong>${{ number_format($extraStaffPrice, 2) }} al mes</strong> cada uno, sin cambiar de plan.</p>
+            <x-filament::button tag="a" target="_blank" color="gray" class="mt-4" icon="heroicon-m-user-plus"
+                :href="'https://wa.me/'.$supportWhatsapp.'?text='.rawurlencode('Hola, quiero agregar un profesional extra a mi plan en '.$business->name.' ('.$business->slug.').')">
+                Pedir profesional extra
+            </x-filament::button>
+        </x-filament::section>
+
+        <x-filament::section heading="Paquetes de mensajes extra" icon="heroicon-o-chat-bubble-left-ellipsis"
+            description="Se usan solo cuando se acaba el cupo del mes. Vencen 90 días después de la compra.">
+            <ul class="divide-y divide-gray-100 dark:divide-white/5">
+                @foreach ($packs as $pack)
+                    <li class="flex items-center justify-between gap-3 py-2.5">
+                        <span><span class="font-medium text-gray-950 dark:text-white">{{ $pack->name }}</span> <span class="text-sm text-gray-500">· {{ number_format($pack->messages) }} mensajes</span></span>
+                        <span class="flex items-center gap-3">
+                            <span class="font-semibold tabular-nums">${{ number_format((float) $pack->price, 2) }}</span>
+                            <x-filament::link target="_blank" :href="'https://wa.me/'.$supportWhatsapp.'?text='.rawurlencode('Hola, quiero el paquete '.$pack->name.' de '.$pack->messages.' mensajes para '.$business->name.' ('.$business->slug.').')">Comprar</x-filament::link>
+                        </span>
+                    </li>
+                @endforeach
+            </ul>
+            @if ($credits->isNotEmpty())
+                <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">
+                    @foreach ($credits as $c){{ number_format($c->remaining) }} mensajes vencen el {{ $c->expires_at->timezone('America/El_Salvador')->format('d/m/Y') }}@if (! $loop->last) · @endif @endforeach
+                </p>
+            @endif
         </x-filament::section>
     </div>
 

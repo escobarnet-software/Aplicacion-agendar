@@ -32,7 +32,7 @@ class Business extends Model implements HasAvatar, HasName
 
     protected $fillable = [
         'name', 'slug', 'type', 'logo_path', 'brand_color', 'phone', 'email', 'address',
-        'municipality', 'department', 'timezone', 'plan_id', 'trial_ends_at',
+        'municipality', 'department', 'timezone', 'plan_id', 'extra_staff', 'trial_ends_at',
         'current_period_ends_at', 'suspended_at', 'suspension_reason', 'onboarded_at', 'settings',
     ];
 
@@ -131,6 +131,11 @@ class Business extends Model implements HasAvatar, HasName
     public function messageLogs(): HasMany
     {
         return $this->hasMany(MessageLog::class);
+    }
+
+    public function messageCredits(): HasMany
+    {
+        return $this->hasMany(MessageCredit::class);
     }
 
     public function payments(): HasMany

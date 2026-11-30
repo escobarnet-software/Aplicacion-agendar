@@ -14,6 +14,8 @@ class ViewBusiness extends ViewRecord
     {
         return [
             BusinessResource::paymentAction(),
+            BusinessResource::sellPackAction(),
+            BusinessResource::extraStaffAction(),
             Impersonate::make()->label('Entrar como el negocio')
                 ->record($this->record->owner)
                 ->redirectTo(url('/app/'.$this->record->slug)),

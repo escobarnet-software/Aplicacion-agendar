@@ -14,7 +14,7 @@ class Plan extends Model
     protected $attributes = ['is_active' => true, 'is_featured' => false];
 
     protected $fillable = [
-        'name', 'slug', 'description', 'monthly_price', 'max_staff', 'max_messages_per_month',
+        'name', 'slug', 'description', 'monthly_price', 'max_staff', 'extra_staff_price', 'max_messages_per_month',
         'features', 'is_active', 'is_featured', 'sort_order',
     ];
 
@@ -22,6 +22,7 @@ class Plan extends Model
     {
         return [
             'monthly_price' => 'decimal:2',
+            'extra_staff_price' => 'decimal:2',
             'features' => 'array',
             'is_active' => 'boolean',
             'is_featured' => 'boolean',
