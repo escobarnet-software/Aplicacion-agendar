@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Businesses\Pages;
 
 use App\Filament\Admin\Resources\Businesses\BusinessResource;
+use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use STS\FilamentImpersonate\Actions\Impersonate;
 
@@ -13,6 +14,7 @@ class ViewBusiness extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            EditAction::make(),
             BusinessResource::paymentAction(),
             BusinessResource::sellPackAction(),
             BusinessResource::extraStaffAction(),

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Businesses;
 
+use App\Enums\BusinessType;
 use App\Enums\PaymentMethod;
 use App\Enums\SubscriptionState;
 use App\Filament\Admin\Resources\Businesses\Pages\ListBusinesses;
@@ -9,14 +10,19 @@ use App\Filament\Admin\Resources\Businesses\Pages\ViewBusiness;
 use App\Models\Business;
 use App\Models\MessagePack;
 use App\Models\Plan;
+use App\Rules\SalvadoranPhone;
 use App\Services\AuditLogger;
 use App\Services\PlanLimitService;
 use App\Services\SubscriptionService;
+use App\Support\ElSalvador;
 use App\Support\Phone;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\ColorPicker;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -53,6 +59,37 @@ class BusinessResource extends Resource
     {
         return parent::getEloquentQuery()->with(['plan', 'owner'])
             ->withCount(['appointments as recent_appointments_count' => fn ($q) => $q->withoutGlobalScopes()->where('created_at', '>=', now()->subDays(30))]);
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Negocio')->columns(['default' => 1, 'md' => 3])->schema([
+                TextInput::make('name')->label('Nombre')->required()->maxLength(120),
+                TextInput::make('slug')->label('Dirección (slug)')->required()->alphaDash()->unique(ignoreRecord: true)->notIn(Business::reservedSlugs()),
+                Select::make('type')->label('Tipo')->options(BusinessType::class)->required()->native(false),
+                TextInput::make('phone')->label('Teléfono')->tel()->rule(new SalvadoranPhone)
+                    ->formatStateUsing(fn ($state) => $state ? Phone::display($state) : null)->dehydrateStateUsing(fn ($state) => Phone::normalize($state)),
+                TextInput::make('email')->label('Correo')->email(),
+                ColorPicker::make('brand_color')->label('Color de marca')->default('#1D4ED8')->required(),
+                TextInput::make('address')->label('Dirección')->columnSpan(2),
+                TextInput::make('municipality')->label('Municipio'),
+                Select::make('department')->label('Departamento')->options(ElSalvador::departmentOptions())->native(false),
+            ]),
+            Section::make('Suscripción')->columns(['default' => 1, 'md' => 3])->schema([
+                Select::make('plan_id')->label('Plan')->relationship('plan', 'name')->native(false),
+                TextInput::make('extra_staff')->label('Profesionales extra')->numeric()->minValue(0)->default(0),
+                DateTimePicker::make('trial_ends_at')->label('Fin de la prueba')->native(false),
+                DateTimePicker::make('current_period_ends_at')->label('Pagado hasta')->native(false),
+                DateTimePicker::make('onboarded_at')->label('Configuración inicial completada')->native(false),
+                TextInput::make('suspension_reason')->label('Motivo de suspensión')->disabled(),
+            ]),
+            Section::make('Dueño de la cuenta')->visibleOn('create')->columns(3)->schema([
+                TextInput::make('owner_name')->label('Nombre')->required()->dehydrated(false),
+                TextInput::make('owner_email')->label('Correo')->email()->required()->unique('users', 'email')->dehydrated(false),
+                TextInput::make('owner_password')->label('Contraseña temporal')->password()->revealable()->required()->minLength(8)->dehydrated(false),
+            ]),
+        ]);
     }
 
     public static function infolist(Schema $schema): Schema
@@ -112,6 +149,7 @@ class BusinessResource extends Resource
             ->recordActions([
                 ActionGroup::make([
                     ViewAction::make(),
+                    EditAction::make(),
                     static::paymentAction(),
                     static::sellPackAction(),
                     static::extraStaffAction(),
@@ -219,14 +257,23 @@ class BusinessResource extends Resource
 
     public static function getRelations(): array
     {
-        return [RelationManagers\MessageCreditsRelationManager::class];
+        return [
+            RelationManagers\UsersRelationManager::class,
+            RelationManagers\StaffRelationManager::class,
+            RelationManagers\ServicesRelationManager::class,
+            RelationManagers\AppointmentsRelationManager::class,
+            RelationManagers\PaymentsRelationManager::class,
+            RelationManagers\MessageCreditsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array
     {
         return [
             'index' => ListBusinesses::route('/'),
+            'create' => Pages\CreateBusiness::route('/nuevo'),
             'view' => ViewBusiness::route('/{record}'),
+            'edit' => Pages\EditBusiness::route('/{record}/editar'),
         ];
     }
 }

@@ -47,6 +47,7 @@ class AdminPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->navigationGroups([
                 NavigationGroup::make('Clientes'),
+                NavigationGroup::make('Operación'),
                 NavigationGroup::make('Facturación'),
                 NavigationGroup::make('Sistema'),
             ])

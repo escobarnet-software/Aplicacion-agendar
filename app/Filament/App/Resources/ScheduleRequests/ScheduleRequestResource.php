@@ -33,6 +33,8 @@ class ScheduleRequestResource extends Resource
 
     protected static ?string $slug = 'solicitudes-horario';
 
+    protected static ?string $navigationLabel = 'Solicitudes de horario';
+
     protected static ?int $navigationSort = 25;
 
     public static function canViewAny(): bool

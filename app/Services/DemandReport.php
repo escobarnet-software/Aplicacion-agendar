@@ -49,7 +49,7 @@ class DemandReport
 
         $searched = BookingSearch::withoutGlobalScopes()
             ->where('business_id', $this->business->id)
-            ->whereBetween('searched_date', [$this->from->toDateString(), $this->to->toDateString()])
+            ->whereBetween('created_at', [$this->from, $this->to])
             ->get(['searched_date'])
             ->countBy(fn ($s) => $s->searched_date->dayOfWeekIso);
 

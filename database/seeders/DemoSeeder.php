@@ -59,6 +59,7 @@ class DemoSeeder extends Seeder
         DB::transaction(function () {
             $this->dentalClinic();
             $this->barbershop();
+            $this->demoClient();
         });
     }
 
@@ -130,16 +131,27 @@ class DemoSeeder extends Seeder
             'verified_at' => now()->subMonths(2),
         ]);
 
-        // Cliente de demostración con cuenta y DUI (cliente@correo.test / password)
-        $account = ClientAccount::firstOrCreate(['email' => 'cliente@correo.test'], [
-            'name' => 'Andrea Michelle Campos', 'phone' => '+50371234567', 'dui' => '01234567-8', 'password' => 'password',
-        ]);
-        Customer::create(['business_id' => $business->id, 'client_account_id' => $account->id, 'name' => $account->name, 'phone' => $account->phone, 'email' => $account->email, 'whatsapp_consent_at' => now()]);
-
         $this->appointments($business, $staff, $services, $customers, daysBack: 75, daysAhead: 14, fill: 0.55, remindersSince: 45);
 
         app(SubscriptionService::class)->recordPayment($business, $business->plan, 59, PaymentMethod::Transfer->value, 1, 'BAC-883120');
         $business->payments()->withoutGlobalScopes()->update(['created_at' => now()->subDays(12)]);
+    }
+
+    /** Cliente con cuenta y DUI para probar «Mis citas» (cliente@correo.test / password). */
+    protected function demoClient(): void
+    {
+        $account = ClientAccount::firstOrCreate(['email' => 'cliente@correo.test'], [
+            'name' => 'Andrea Michelle Campos', 'phone' => '+50371234567', 'dui' => '01234567-8', 'password' => 'password',
+        ]);
+
+        $clinic = Business::where('slug', 'sonrisa-plena')->first();
+
+        if ($clinic) {
+            Customer::withoutGlobalScopes()->updateOrCreate(
+                ['business_id' => $clinic->id, 'phone' => $account->phone],
+                ['client_account_id' => $account->id, 'name' => $account->name, 'email' => $account->email, 'whatsapp_consent_at' => now()],
+            );
+        }
     }
 
     protected function barbershop(): void

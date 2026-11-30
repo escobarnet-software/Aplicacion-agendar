@@ -31,6 +31,8 @@ class Business extends Model implements HasAvatar, HasName
         'max_active_per_client' => 3,
     ];
 
+    protected $attributes = ['brand_color' => '#1D4ED8', 'timezone' => 'America/El_Salvador', 'extra_staff' => 0];
+
     protected $fillable = [
         'name', 'slug', 'type', 'logo_path', 'brand_color', 'phone', 'email', 'address',
         'municipality', 'department', 'timezone', 'plan_id', 'extra_staff', 'trial_ends_at',
