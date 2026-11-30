@@ -126,3 +126,14 @@ it('sirve el manifest de la PWA con el color del negocio', function () {
         ->assertJsonPath('theme_color', $this->business->brand_color)
         ->assertJsonPath('display', 'standalone');
 });
+
+it('avisa al dueño en el panel cuando alguien reserva en línea', function () {
+    $owner = user($this->business);
+
+    bookThrough($this)->assertSet('step', 'done');
+
+    expect($owner->notifications()->count())->toBe(1)
+        ->and($owner->notifications()->first()->data['title'])->toContain('Nueva reserva en línea');
+
+    $this->actingAs($owner)->get('/app/clinica-prueba/citas?tab=en_linea')->assertOk();
+});

@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
 use App\Enums\MessageTemplate;
+use App\Enums\UserRole;
 use App\Exceptions\BusinessReadOnlyException;
 use App\Exceptions\SlotUnavailableException;
 use App\Jobs\SendAppointmentMessage;
@@ -14,6 +15,7 @@ use App\Models\Customer;
 use App\Models\Service;
 use App\Models\Staff;
 use App\Models\User;
+use App\Notifications\NewOnlineBooking;
 use App\Services\AvailabilityService;
 use App\Support\Phone;
 use Carbon\CarbonInterface;
@@ -89,7 +91,27 @@ class BookAppointment
 
         SendAppointmentMessage::dispatch($appointment->id, MessageTemplate::BookingConfirmation)->afterCommit();
 
+        if ($source === AppointmentSource::PublicPage) {
+            $this->notifyTeam($business, $appointment);
+        }
+
         return $appointment;
+    }
+
+    /** Avisa al dueño, a recepción y al profesional de la cita. */
+    protected function notifyTeam(Business $business, Appointment $appointment): void
+    {
+        try {
+            User::query()
+                ->where('business_id', $business->id)
+                ->where('is_active', true)
+                ->where(fn ($q) => $q->whereIn('role', [UserRole::Owner->value, UserRole::Receptionist->value])
+                    ->orWhere('id', Staff::withoutGlobalScopes()->whereKey($appointment->staff_id)->value('user_id')))
+                ->get()
+                ->each(fn (User $user) => $user->notify(new NewOnlineBooking($appointment)));
+        } catch (\Throwable $e) {
+            report($e); // un aviso fallido nunca debe impedir la reserva
+        }
     }
 
     protected function pickStaff(Business $business, Service $service, CarbonInterface $start, bool $enforceRules): Staff

@@ -118,6 +118,7 @@ class AppointmentResource extends Resource
                     ->state(fn (Appointment $r) => $r->messageLogs()->where('direction', 'out')->latest('id')->first()?->status)
                     ->badge()
                     ->placeholder('—'),
+                TextColumn::make('created_at')->label('Reservada')->since()->sortable()->toggleable(),
                 TextColumn::make('price')->label('Precio')->money('USD')->alignEnd()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
