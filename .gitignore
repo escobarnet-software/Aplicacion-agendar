@@ -32,3 +32,6 @@ Thumbs.db
 /public/fonts/filament
 /public/css/guava
 /public/js/guava
+
+# Herramientas locales de diseño
+/.taste-skill

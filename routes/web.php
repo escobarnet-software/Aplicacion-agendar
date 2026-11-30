@@ -4,10 +4,13 @@ use App\Http\Controllers\PwaController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use App\Livewire\Booking\BookingPage;
 use App\Livewire\Booking\ManageAppointment;
+use App\Models\Plan;
 use Illuminate\Support\Facades\Route;
 
 // Sitio comercial
-Route::view('/', 'marketing.home')->name('home');
+Route::get('/', fn () => view('marketing.home', [
+    'plans' => Plan::where('is_active', true)->orderBy('sort_order')->get(),
+]))->name('home');
 Route::view('/terminos', 'legal.terms')->name('legal.terms');
 Route::view('/privacidad', 'legal.privacy')->name('legal.privacy');
 
