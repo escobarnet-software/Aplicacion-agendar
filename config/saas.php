@@ -9,6 +9,9 @@ return [
 
     'company' => 'Escobar Net',
 
+    // Modo demostración: las cuentas nuevas quedan verificadas sin correo (servidor sin SMTP).
+    'demo' => (bool) env('SAAS_DEMO', false),
+
     'support_whatsapp' => env('SAAS_SUPPORT_WHATSAPP', '+50370000000'),
 
     'support_email' => env('SAAS_SUPPORT_EMAIL', 'soporte@escobarnet.com'),

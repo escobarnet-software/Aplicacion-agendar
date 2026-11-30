@@ -36,6 +36,8 @@ services:
         value: "true"
       - key: WHATSAPP_FAKE
         value: "true"
+      - key: SAAS_DEMO
+        value: "true"
       - key: SUPER_ADMIN_EMAIL
         value: admin@escobarnet.test
       - key: SUPER_ADMIN_PASSWORD

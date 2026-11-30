@@ -101,6 +101,7 @@ class RegisterBusiness extends Register
             'phone' => Phone::normalize($data['phone']),
             'password' => $data['password'],
             'role' => UserRole::Owner,
+            'email_verified_at' => config('saas.demo') ? now() : null,
         ]);
     }
 }
