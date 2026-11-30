@@ -9,6 +9,7 @@ use App\Filament\App\Widgets\NoShowTrendChart;
 use App\Filament\App\Widgets\RecoveredAppointments;
 use App\Filament\App\Widgets\RevenueByServiceChart;
 use App\Filament\App\Widgets\TodayAppointments;
+use App\Filament\Shared\Pages\UnifiedLogin;
 use App\Http\Middleware\EnsureBusinessOnboarded;
 use App\Http\Middleware\SetCurrentBusiness;
 use App\Models\Business;
@@ -37,7 +38,7 @@ class AppPanelProvider extends PanelProvider
             ->default()
             ->id('app')
             ->path('app')
-            ->login()
+            ->login(UnifiedLogin::class)
             ->registration(RegisterBusiness::class)
             ->passwordReset()
             ->emailVerification()

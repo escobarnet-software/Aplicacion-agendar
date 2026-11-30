@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Admin\Pages\Dashboard;
 use App\Filament\Admin\Widgets\AtRiskBusinesses;
 use App\Filament\Admin\Widgets\PlatformStats;
+use App\Filament\Shared\Pages\UnifiedLogin;
 use App\Support\LocalAvatarProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -28,7 +29,7 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->id('admin')
             ->path('admin')
-            ->login()
+            ->login(UnifiedLogin::class)
             ->brandName(config('saas.name').' · Admin')
             ->brandLogo(fn () => view('filament.brand', ['suffix' => 'Admin']))
             ->brandLogoHeight('2rem')
