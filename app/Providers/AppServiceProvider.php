@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Billing\ManualGateway;
+use App\Billing\PaymentGateway;
 use App\Database\UtcPostgresConnection;
 use App\Messaging\MessagingManager;
 use App\Models\User;
@@ -29,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
 
         Connection::resolverFor('pgsql', fn ($pdo, $database, $prefix, $config) => new UtcPostgresConnection($pdo, $database, $prefix, $config));
         $this->app->singleton(MessagingManager::class);
+        $this->app->bind(PaymentGateway::class, ManualGateway::class);
     }
 
     public function boot(): void

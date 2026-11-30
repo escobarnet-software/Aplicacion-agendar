@@ -55,7 +55,14 @@ class SubscriptionService
         $state = $this->state($business);
         $target = $state === SubscriptionState::Grace ? $this->readOnlyAt($business) : $this->accessEndsAt($business);
 
-        return $target ? max(0, (int) ceil(now()->diffInHours($target, false) / 24)) : 0;
+        if (! $target) {
+            return 0;
+        }
+
+        // Días de calendario en hora del negocio: vence "en 3 días" aunque falten 3 días y 18 horas.
+        $tz = $business->timezone;
+
+        return max(0, (int) now($tz)->startOfDay()->diffInDays($target->copy()->setTimezone($tz)->startOfDay(), false));
     }
 
     public function startTrial(Business $business): void
