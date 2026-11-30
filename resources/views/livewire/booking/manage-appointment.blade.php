@@ -15,7 +15,7 @@
             <span class="brand-bg flex size-14 shrink-0 items-center justify-center rounded-2xl text-lg font-semibold" aria-hidden="true">{{ $business->initials() }}</span>
         @endif
         <div class="min-w-0">
-            <p class="truncate text-xl font-semibold tracking-tight">{{ $business->name }}</p>
+            <p class="truncate text-[26px] leading-tight font-semibold tracking-tight">{{ $business->name }}</p>
             <p class="truncate text-sm text-slate-600">{{ $business->address ?? $business->municipality }}</p>
         </div>
     </header>
@@ -62,7 +62,7 @@
         @if ($rescheduling)
             <section class="enter mt-6">
                 <div class="flex items-center justify-between">
-                    <h2 class="text-lg font-semibold">Elija el nuevo horario</h2>
+                    <h2 class="text-xl font-semibold">Elija el nuevo horario</h2>
                     <button type="button" wire:click="$set('rescheduling', false)" class="press h-11 rounded-lg px-3 text-[15px] text-slate-600 hover:text-ink">Cancelar</button>
                 </div>
                 @error('slot')<p class="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">{{ $message }}</p>@enderror
@@ -93,7 +93,7 @@
         @endif
     </main>
 
-    <footer class="mt-10 text-center text-[13px] text-slate-500">
+    <footer class="mt-10 text-center text-[13px] text-slate-600">
         Reservas con <a href="{{ route('home') }}" class="hover:underline">{{ config('saas.name') }}</a>
     </footer>
 </div>

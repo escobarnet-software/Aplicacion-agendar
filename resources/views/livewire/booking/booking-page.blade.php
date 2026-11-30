@@ -16,7 +16,7 @@
             <span class="brand-bg flex size-14 shrink-0 items-center justify-center rounded-2xl text-lg font-semibold" aria-hidden="true">{{ $business->initials() }}</span>
         @endif
         <div class="min-w-0">
-            <h1 class="truncate text-xl font-semibold tracking-tight">{{ $business->name }}</h1>
+            <h1 class="truncate text-[26px] leading-tight font-semibold tracking-tight">{{ $business->name }}</h1>
             <p class="truncate text-sm text-slate-600">
                 {{ $business->type?->getLabel() }}@if ($business->municipality) · {{ $business->municipality }}@endif
             </p>
@@ -25,7 +25,7 @@
 
     @if (! $this->isOpen() && $step !== 'done')
         <div class="enter mt-8 rounded-3xl bg-white p-8 text-center ring-1 ring-black/5">
-            <p class="text-lg font-semibold">Las reservas en línea están pausadas</p>
+            <p class="text-xl font-semibold">Las reservas en línea están pausadas</p>
             <p class="mt-2 text-slate-600">Escríbanos por WhatsApp y con gusto le damos una cita.</p>
             @if ($business->phone)
                 <a href="https://wa.me/{{ Phone::forWhatsapp($business->phone) }}" class="press brand-bg mt-6 inline-flex h-12 items-center justify-center rounded-xl px-6 font-medium">Escribir por WhatsApp</a>
@@ -69,7 +69,7 @@
                     @php($i = $loop->index)
                     <li class="min-w-0">
                         <span @class(['block h-1.5 rounded-full transition-colors duration-300', 'brand-bg' => $i <= $stepIndex, 'bg-slate-200' => $i > $stepIndex])></span>
-                        <span @class(['mt-1.5 block truncate text-[13px]', 'font-medium text-ink' => $i === $stepIndex, 'text-slate-500' => $i !== $stepIndex]) @if ($i === $stepIndex) aria-current="step" @endif>{{ $label }}</span>
+                        <span @class(['mt-1.5 block truncate text-[13px]', 'font-medium text-ink' => $i === $stepIndex, 'text-slate-600' => $i !== $stepIndex]) @if ($i === $stepIndex) aria-current="step" @endif>{{ $label }}</span>
                     </li>
                 @endforeach
             </ol>
@@ -85,7 +85,7 @@
 
             {{-- 1. Servicio --}}
             @if ($step === 'service')
-                <h2 class="enter text-lg font-semibold">¿Qué servicio necesita?</h2>
+                <h2 class="enter text-xl font-semibold">¿Qué servicio necesita?</h2>
                 <ul class="mt-3 grid gap-2.5">
                     @foreach ($this->services as $service)
                         <li class="enter" style="animation-delay: {{ min($loop->index, 6) * 30 }}ms">
@@ -96,7 +96,7 @@
                                     @if ($service->description)
                                         <span class="mt-0.5 block text-sm leading-snug text-slate-600">{{ $service->description }}</span>
                                     @endif
-                                    <span class="mt-1 block text-sm text-slate-500">{{ $service->formattedDuration() }}</span>
+                                    <span class="mt-1 block text-sm text-slate-600">{{ $service->formattedDuration() }}</span>
                                 </span>
                                 <span class="shrink-0 text-right font-semibold tabular-nums">{{ (float) $service->price > 0 ? $service->formattedPrice() : 'Consultar' }}</span>
                             </button>
@@ -107,7 +107,7 @@
 
             {{-- 2. Profesional --}}
             @if ($step === 'staff')
-                <h2 class="enter text-lg font-semibold">¿Con quién desea su cita?</h2>
+                <h2 class="enter text-xl font-semibold">¿Con quién desea su cita?</h2>
                 <p class="enter text-sm text-slate-600">{{ $this->service?->name }}</p>
                 <ul class="mt-3 grid gap-2.5">
                     <li class="enter">
@@ -131,7 +131,7 @@
 
             {{-- 3. Día y hora --}}
             @if ($step === 'time')
-                <h2 class="enter text-lg font-semibold">Elija el día y la hora</h2>
+                <h2 class="enter text-xl font-semibold">Elija el día y la hora</h2>
                 <p class="enter text-sm text-slate-600">{{ $this->service?->name }} · {{ $this->staff?->name ?? 'Cualquier profesional' }}</p>
 
                 @error('slot')
@@ -183,7 +183,7 @@
             {{-- 4. Datos --}}
             @if ($step === 'details' && $chosenSlot)
                 @php([$t] = explode('|', $chosenSlot))
-                <h2 class="enter text-lg font-semibold">Sus datos</h2>
+                <h2 class="enter text-xl font-semibold">Sus datos</h2>
                 <div class="enter mt-3 rounded-2xl p-4" style="background: var(--brand-soft)">
                     <p class="font-medium">{{ $this->service?->name }}</p>
                     <p class="text-[15px] text-slate-700 first-letter:uppercase">{{ \Carbon\CarbonImmutable::parse($date, $tz)->locale('es')->translatedFormat('l j \d\e F') }}, {{ $fmtTime($t) }}</p>
@@ -203,20 +203,20 @@
                     <div>
                         <label for="phone" class="mb-1.5 block text-sm font-medium">WhatsApp</label>
                         <div class="relative">
-                            <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-500">+503</span>
+                            <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-600">+503</span>
                             <input id="phone" type="tel" inputmode="numeric" wire:model="phone" autocomplete="tel-national" placeholder="7000 0000" class="field" style="padding-left: 3.75rem" @error('phone') aria-invalid="true" aria-describedby="phone-error" @enderror>
                         </div>
                         @error('phone')<p id="phone-error" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
                     </div>
 
                     <div>
-                        <label for="email" class="mb-1.5 block text-sm font-medium">Correo <span class="font-normal text-slate-500">(opcional)</span></label>
+                        <label for="email" class="mb-1.5 block text-sm font-medium">Correo <span class="font-normal text-slate-600">(opcional)</span></label>
                         <input id="email" type="email" wire:model="email" autocomplete="email" class="field" @error('email') aria-invalid="true" aria-describedby="email-error" @enderror>
                         @error('email')<p id="email-error" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
                     </div>
 
                     <div>
-                        <label for="notes" class="mb-1.5 block text-sm font-medium">Comentario <span class="font-normal text-slate-500">(opcional)</span></label>
+                        <label for="notes" class="mb-1.5 block text-sm font-medium">Comentario <span class="font-normal text-slate-600">(opcional)</span></label>
                         <textarea id="notes" wire:model="notes" rows="2" class="field h-auto py-3" maxlength="300"></textarea>
                     </div>
 
@@ -240,7 +240,7 @@
         </main>
     @endif
 
-    <footer class="mt-10 text-center text-[13px] text-slate-500">
+    <footer class="mt-10 text-center text-[13px] text-slate-600">
         Reservas con <a href="{{ route('home') }}" class="underline-offset-2 hover:underline">{{ config('saas.name') }}</a>
     </footer>
 </div>

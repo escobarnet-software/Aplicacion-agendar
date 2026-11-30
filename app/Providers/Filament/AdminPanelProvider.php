@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Admin\Pages\Dashboard;
 use App\Filament\Admin\Widgets\AtRiskBusinesses;
 use App\Filament\Admin\Widgets\PlatformStats;
+use App\Support\LocalAvatarProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -37,6 +38,7 @@ class AdminPanelProvider extends PanelProvider
                 'gray' => Color::Slate,
             ])
             ->font('Inter')
+            ->defaultAvatarProvider(LocalAvatarProvider::class)
             ->viteTheme('resources/css/filament/app/theme.css')
             ->darkMode()
             ->sidebarCollapsibleOnDesktop()

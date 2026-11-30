@@ -12,6 +12,7 @@ use App\Filament\App\Widgets\TodayAppointments;
 use App\Http\Middleware\EnsureBusinessOnboarded;
 use App\Http\Middleware\SetCurrentBusiness;
 use App\Models\Business;
+use App\Support\LocalAvatarProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -51,6 +52,7 @@ class AppPanelProvider extends PanelProvider
                 'gray' => Color::Slate,
             ])
             ->font('Inter')
+            ->defaultAvatarProvider(LocalAvatarProvider::class)
             ->viteTheme('resources/css/filament/app/theme.css')
             ->darkMode()
             ->sidebarCollapsibleOnDesktop()
