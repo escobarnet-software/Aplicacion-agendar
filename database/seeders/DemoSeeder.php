@@ -12,6 +12,7 @@ use App\Enums\TimeOffReason;
 use App\Enums\UserRole;
 use App\Models\Appointment;
 use App\Models\Business;
+use App\Models\ClientAccount;
 use App\Models\Customer;
 use App\Models\MessageLog;
 use App\Models\MessageUsage;
@@ -128,6 +129,12 @@ class DemoSeeder extends Seeder
             'status' => WhatsappAccount::STATUS_CONNECTED,
             'verified_at' => now()->subMonths(2),
         ]);
+
+        // Cliente de demostración con cuenta y DUI (cliente@correo.test / password)
+        $account = ClientAccount::firstOrCreate(['email' => 'cliente@correo.test'], [
+            'name' => 'Andrea Michelle Campos', 'phone' => '+50371234567', 'dui' => '01234567-8', 'password' => 'password',
+        ]);
+        Customer::create(['business_id' => $business->id, 'client_account_id' => $account->id, 'name' => $account->name, 'phone' => $account->phone, 'email' => $account->email, 'whatsapp_consent_at' => now()]);
 
         $this->appointments($business, $staff, $services, $customers, daysBack: 75, daysAhead: 14, fill: 0.55, remindersSince: 45);
 

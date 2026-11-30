@@ -88,6 +88,7 @@ class CustomerResource extends Resource
                 TextEntry::make('phone')->label('WhatsApp')->formatStateUsing(fn ($state) => Phone::display($state))
                     ->url(fn (Customer $r) => 'https://wa.me/'.Phone::forWhatsapp($r->phone), true)->color('primary'),
                 TextEntry::make('email')->label('Correo')->placeholder('—'),
+                TextEntry::make('clientAccount.dui')->label('DUI')->placeholder('Sin cuenta')->copyable(),
                 TextEntry::make('no_show_count')->label('Inasistencias')->badge()
                     ->color(fn (int $state) => $state === 0 ? 'success' : ($state < 3 ? 'warning' : 'danger')),
                 IconEntry::make('whatsapp_consent_at')->label('Acepta WhatsApp')->boolean()
@@ -108,6 +109,8 @@ class CustomerResource extends Resource
                 TextColumn::make('appointments_count')->label('Citas')->counts('appointments')->alignCenter()->sortable(),
                 TextColumn::make('no_show_count')->label('Inasistencias')->badge()->alignCenter()->sortable()
                     ->color(fn (int $state) => $state === 0 ? 'gray' : ($state < 3 ? 'warning' : 'danger')),
+                IconColumn::make('client_account_id')->label('Cuenta con DUI')->boolean()->alignCenter()
+                    ->state(fn (Customer $r) => $r->client_account_id !== null)->toggleable(),
                 IconColumn::make('whatsapp_consent_at')->label('WhatsApp')->boolean()->alignCenter()
                     ->state(fn (Customer $r) => $r->hasWhatsappConsent()),
                 TextColumn::make('created_at')->label('Cliente desde')->date('d/m/Y')->sortable()->toggleable(isToggledHiddenByDefault: true),

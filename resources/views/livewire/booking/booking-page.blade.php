@@ -189,58 +189,99 @@
                     <p class="text-[15px] text-slate-700 first-letter:uppercase">{{ \Carbon\CarbonImmutable::parse($date, $tz)->locale('es')->translatedFormat('l j \d\e F') }}, {{ $fmtTime($t) }}</p>
                 </div>
 
-                <form wire:submit="book" class="mt-5 grid gap-4" novalidate>
-                    @error('form')
-                        <p class="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-900" role="alert">{{ $message }}</p>
-                    @enderror
+                @error('form')
+                    <p class="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-900" role="alert">{{ $message }}</p>
+                @enderror
 
-                    <div>
-                        <label for="name" class="mb-1.5 block text-sm font-medium">Nombre completo</label>
-                        <input id="name" type="text" wire:model="name" autocomplete="name" class="field" @error('name') aria-invalid="true" aria-describedby="name-error" @enderror>
-                        @error('name')<p id="name-error" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
-                    </div>
-
-                    <div>
-                        <label for="phone" class="mb-1.5 block text-sm font-medium">WhatsApp</label>
-                        <div class="relative">
-                            <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-600">+503</span>
-                            <input id="phone" type="tel" inputmode="numeric" wire:model="phone" autocomplete="tel-national" placeholder="7000 0000" class="field" style="padding-left: 3.75rem" @error('phone') aria-invalid="true" aria-describedby="phone-error" @enderror>
+                @if ($this->client)
+                    <div class="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-white p-4 ring-1 ring-black/5">
+                        <div class="min-w-0">
+                            <p class="truncate font-medium">{{ $this->client->name }}</p>
+                            <p class="text-sm text-slate-600">DUI {{ $this->client->maskedDui() }} · {{ Phone::display($this->client->phone) }}</p>
                         </div>
-                        @error('phone')<p id="phone-error" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
+                        <button type="button" wire:click="logoutClient" class="press h-11 shrink-0 rounded-lg px-3 text-sm text-slate-600 hover:text-ink">No soy yo</button>
                     </div>
 
-                    <div>
-                        <label for="email" class="mb-1.5 block text-sm font-medium">Correo <span class="font-normal text-slate-600">(opcional)</span></label>
-                        <input id="email" type="email" wire:model="email" autocomplete="email" class="field" @error('email') aria-invalid="true" aria-describedby="email-error" @enderror>
-                        @error('email')<p id="email-error" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
+                    <form wire:submit="book" class="mt-4 grid gap-4" novalidate>
+                        <div>
+                            <label for="notes" class="mb-1.5 block text-sm font-medium">Comentario <span class="font-normal text-slate-600">(opcional)</span></label>
+                            <textarea id="notes" wire:model="notes" rows="2" class="field h-auto py-3" maxlength="300"></textarea>
+                        </div>
+
+                        <div class="absolute -left-[9999px] h-0 overflow-hidden" aria-hidden="true">
+                            <label for="website">Sitio web</label>
+                            <input id="website" type="text" wire:model="website" tabindex="-1" autocomplete="off">
+                        </div>
+
+                        <label class="flex cursor-pointer items-start gap-3 rounded-xl p-1">
+                            <input type="checkbox" wire:model="consent" class="mt-0.5 size-5 shrink-0 rounded accent-[var(--brand)]">
+                            <span class="text-sm leading-relaxed text-slate-700">Acepto recibir la confirmación y recordatorios de esta cita por WhatsApp. <a href="{{ route('legal.privacy') }}" target="_blank" class="underline underline-offset-2">Privacidad</a></span>
+                        </label>
+
+                        <button type="submit" class="press brand-bg flex h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-medium disabled:opacity-60" wire:loading.attr="disabled" wire:target="book">
+                            <span wire:loading.remove wire:target="book">Confirmar mi cita</span>
+                            <span wire:loading wire:target="book">Reservando…</span>
+                        </button>
+                    </form>
+                @else
+                    <p class="mt-5 text-[15px] leading-relaxed text-slate-700">Para reservar necesita una cuenta con su DUI. Es una sola vez y le sirve para ver y cambiar sus citas en cualquier negocio.</p>
+
+                    <div class="mt-4 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist">
+                        <button type="button" role="tab" aria-selected="{{ $authMode === 'register' ? 'true' : 'false' }}" wire:click="$set('authMode', 'register')"
+                            @class(['press h-11 rounded-lg text-[15px] font-medium', 'bg-white shadow-sm' => $authMode === 'register', 'text-slate-600' => $authMode !== 'register'])>Crear cuenta</button>
+                        <button type="button" role="tab" aria-selected="{{ $authMode === 'login' ? 'true' : 'false' }}" wire:click="$set('authMode', 'login')"
+                            @class(['press h-11 rounded-lg text-[15px] font-medium', 'bg-white shadow-sm' => $authMode === 'login', 'text-slate-600' => $authMode !== 'login'])>Ya tengo cuenta</button>
                     </div>
 
-                    <div>
-                        <label for="notes" class="mb-1.5 block text-sm font-medium">Comentario <span class="font-normal text-slate-600">(opcional)</span></label>
-                        <textarea id="notes" wire:model="notes" rows="2" class="field h-auto py-3" maxlength="300"></textarea>
-                    </div>
-
-                    {{-- Honeypot --}}
-                    <div class="absolute -left-[9999px] h-0 overflow-hidden" aria-hidden="true">
-                        <label for="website">Sitio web</label>
-                        <input id="website" type="text" wire:model="website" tabindex="-1" autocomplete="off">
-                    </div>
-
-                    <label class="flex cursor-pointer items-start gap-3 rounded-xl p-1">
-                        <input type="checkbox" wire:model="consent" class="mt-0.5 size-5 shrink-0 rounded accent-[var(--brand)]">
-                        <span class="text-sm leading-relaxed text-slate-700">Acepto recibir la confirmación y recordatorios de esta cita por WhatsApp. Puede dejar de recibirlos cuando quiera. <a href="{{ route('legal.privacy') }}" target="_blank" class="underline underline-offset-2">Privacidad</a></span>
-                    </label>
-
-                    <button type="submit" class="press brand-bg mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-medium disabled:opacity-60" wire:loading.attr="disabled" wire:target="book">
-                        <span wire:loading.remove wire:target="book">Confirmar mi cita</span>
-                        <span wire:loading wire:target="book">Reservando…</span>
-                    </button>
-                </form>
+                    @if ($authMode === 'register')
+                        <form wire:submit="registerClient" class="mt-4 grid gap-4" novalidate>
+                            @foreach ([
+                                ['name', 'Nombre completo (como en su DUI)', 'text', 'name', null],
+                                ['dui', 'DUI', 'text', 'off', '01234567-8'],
+                                ['phone', 'WhatsApp', 'tel', 'tel-national', '7000 0000'],
+                                ['email', 'Correo electrónico', 'email', 'email', null],
+                                ['password', 'Contraseña', 'password', 'new-password', null],
+                                ['password_confirmation', 'Repita la contraseña', 'password', 'new-password', null],
+                            ] as [$f, $label, $type, $auto, $ph])
+                                <div>
+                                    <label for="{{ $f }}" class="mb-1.5 block text-sm font-medium">{{ $label }}</label>
+                                    <input id="{{ $f }}" type="{{ $type }}" wire:model="{{ $f }}" autocomplete="{{ $auto }}" @if ($ph) placeholder="{{ $ph }}" @endif
+                                        @if ($f === 'dui' || $f === 'phone') inputmode="numeric" @endif
+                                        class="field" @error($f) aria-invalid="true" aria-describedby="{{ $f }}-error" @enderror>
+                                    @error($f)<p id="{{ $f }}-error" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
+                                    @if ($f === 'password')<p class="mt-1.5 text-sm text-slate-600">Mínimo 8 caracteres, con letras y números.</p>@endif
+                                </div>
+                            @endforeach
+                            <p class="text-sm leading-relaxed text-slate-600">Su DUI se guarda cifrado y solo lo ve el negocio donde reserva, para confirmar su identidad.</p>
+                            <button type="submit" class="press brand-bg flex h-12 w-full items-center justify-center rounded-xl text-base font-medium" wire:loading.attr="disabled" wire:target="registerClient">Crear cuenta y continuar</button>
+                        </form>
+                    @else
+                        <form wire:submit="loginClient" class="mt-4 grid gap-4" novalidate>
+                            <div>
+                                <label for="loginEmail" class="mb-1.5 block text-sm font-medium">Correo electrónico</label>
+                                <input id="loginEmail" type="email" wire:model="loginEmail" autocomplete="email" class="field" @error('loginEmail') aria-invalid="true" aria-describedby="loginEmail-error" @enderror>
+                                @error('loginEmail')<p id="loginEmail-error" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
+                            </div>
+                            <div>
+                                <label for="loginPassword" class="mb-1.5 block text-sm font-medium">Contraseña</label>
+                                <input id="loginPassword" type="password" wire:model="loginPassword" autocomplete="current-password" class="field">
+                            </div>
+                            <button type="submit" class="press brand-bg flex h-12 w-full items-center justify-center rounded-xl text-base font-medium" wire:loading.attr="disabled" wire:target="loginClient">Entrar y continuar</button>
+                        </form>
+                    @endif
+                @endif
             @endif
         </main>
     @endif
 
-    <footer class="mt-10 text-center text-[13px] text-slate-600">
+    <p class="mt-8 text-center text-sm">
+        @if ($this->client)
+            <a href="{{ route('client.appointments') }}" class="font-medium underline underline-offset-2">Mis citas</a>
+        @else
+            <a href="{{ route('client.login') }}" class="font-medium underline underline-offset-2">Ver mis citas</a>
+        @endif
+    </p>
+    <footer class="mt-4 text-center text-[13px] text-slate-600">
         Reservas con <a href="{{ route('home') }}" class="underline-offset-2 hover:underline">{{ config('saas.name') }}</a>
     </footer>
 </div>

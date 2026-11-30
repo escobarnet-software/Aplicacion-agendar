@@ -5,6 +5,9 @@ use App\Enums\AppointmentStatus;
 use App\Livewire\Booking\BookingPage;
 use App\Livewire\Booking\ManageAppointment;
 use App\Models\Appointment;
+use App\Models\ClientAccount;
+use App\Support\Phone;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
@@ -15,16 +18,25 @@ beforeEach(function () {
     $this->service = service($this->business, 30, 0, [$this->staff]);
 });
 
+function clientAccount(array $attrs = []): ClientAccount
+{
+    return ClientAccount::create(array_merge([
+        'name' => 'Ana Gabriela Rivas', 'email' => uniqid().'@correo.test', 'phone' => '+50370001234', 'dui' => '01234567-8', 'password' => 'password123',
+    ], $attrs));
+}
+
 function bookThrough($test, array $data = [])
 {
+    if (! Auth::guard('client')->check()) {
+        Auth::guard('client')->login(clientAccount(isset($data['phone']) && Phone::isValid($data['phone']) ? ['phone' => Phone::normalize($data['phone'])] : []));
+    }
+
     $component = Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
         ->call('selectService', $test->service->id)   // un solo profesional: salta a la hora
         ->assertSet('step', 'time')
         ->call('selectDate', '2026-12-08')
         ->call('selectSlot', '09:00')
         ->assertSet('step', 'details')
-        ->set('name', $data['name'] ?? 'Ana Gabriela Rivas')
-        ->set('phone', $data['phone'] ?? '7000-1234')
         ->set('website', $data['website'] ?? '');
 
     $test->travel(5)->seconds();
@@ -49,9 +61,68 @@ it('reserva de punta a punta desde la página pública', function () {
         ->and($appointment->customer->phone)->toBe('+50370001234');
 });
 
-it('valida el teléfono de El Salvador', function () {
-    bookThrough($this, ['phone' => '123'])->assertHasErrors('phone');
+it('sin cuenta con DUI no se puede reservar', function () {
+    Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
+        ->call('selectService', $this->service->id)
+        ->call('selectDate', '2026-12-08')
+        ->call('selectSlot', '09:00')
+        ->tap(fn () => $this->travel(5)->seconds())
+        ->call('book')
+        ->assertHasErrors('form');
+
     expect(Appointment::withoutGlobalScopes()->count())->toBe(0);
+});
+
+it('el cliente crea su cuenta con DUI dentro del flujo y reserva', function () {
+    Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
+        ->call('selectService', $this->service->id)
+        ->call('selectDate', '2026-12-08')
+        ->call('selectSlot', '09:00')
+        ->set('name', 'Carlos López')->set('dui', '012345678')->set('phone', '7111-2222')
+        ->set('email', 'carlos@correo.test')->set('password', 'clave1234')->set('password_confirmation', 'clave1234')
+        ->call('registerClient')
+        ->assertHasNoErrors()
+        ->tap(fn () => $this->travel(5)->seconds())
+        ->call('book')
+        ->assertSet('step', 'done');
+
+    $customer = Appointment::withoutGlobalScopes()->sole()->customer;
+    expect($customer->phone)->toBe('+50371112222')
+        ->and($customer->clientAccount->dui)->toBe('01234567-8');
+});
+
+it('rechaza un DUI con dígito verificador inválido o repetido', function () {
+    clientAccount(['email' => 'otro@correo.test']);
+
+    Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
+        ->set('name', 'X Y Z')->set('dui', '12345678-9')->set('phone', '7111-2222')->set('email', 'a@a.test')
+        ->set('password', 'clave1234')->set('password_confirmation', 'clave1234')
+        ->call('registerClient')->assertHasErrors('dui');
+
+    Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
+        ->set('name', 'X Y Z')->set('dui', '01234567-8')->set('phone', '7111-2222')->set('email', 'b@b.test')
+        ->set('password', 'clave1234')->set('password_confirmation', 'clave1234')
+        ->call('registerClient')->assertHasErrors('dui_normalized');
+});
+
+it('limita las citas activas por cliente en un negocio', function () {
+    $this->business->update(['settings' => ['min_notice_minutes' => 0, 'slot_interval' => 30, 'max_active_per_client' => 1]]);
+
+    bookThrough($this)->assertSet('step', 'done');
+
+    Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
+        ->call('selectService', $this->service->id)->call('selectDate', '2026-12-09')->call('selectSlot', '09:00')
+        ->tap(fn () => $this->travel(5)->seconds())
+        ->call('book')
+        ->assertHasErrors('form');
+});
+
+it('el cliente ve sus citas en su portal', function () {
+    bookThrough($this);
+
+    $this->get('/cuenta')->assertOk()->assertSee($this->business->name)->assertSee('Próximas citas');
+    Auth::guard('client')->logout();
+    $this->get('/cuenta')->assertRedirect('/cuenta/entrar');
 });
 
 it('descarta envíos de bots que llenan el honeypot', function () {
@@ -60,11 +131,11 @@ it('descarta envíos de bots que llenan el honeypot', function () {
 });
 
 it('avisa si el horario se ocupó mientras el cliente llenaba sus datos', function () {
+    Auth::guard('client')->login(clientAccount());
     $component = Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
         ->call('selectService', $this->service->id)
         ->call('selectDate', '2026-12-08')
-        ->call('selectSlot', '09:00')
-        ->set('name', 'Ana López')->set('phone', '7000-1234');
+        ->call('selectSlot', '09:00');
 
     // Otra persona reserva primero.
     app(BookAppointment::class)->handle($this->business, $this->service, $this->staff, sv('2026-12-08 09:00'), ['name' => 'Otro', 'phone' => '7000-9999']);

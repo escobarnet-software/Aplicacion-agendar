@@ -4,6 +4,8 @@ use App\Http\Controllers\PwaController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use App\Livewire\Booking\BookingPage;
 use App\Livewire\Booking\ManageAppointment;
+use App\Livewire\Client\ClientAuth;
+use App\Livewire\Client\MyAppointments;
 use App\Models\Plan;
 use Illuminate\Support\Facades\Route;
 
@@ -21,6 +23,13 @@ Route::get('/r/{slug}', BookingPage::class)->name('booking.show');
 Route::get('/c/{token}', ManageAppointment::class)
     ->middleware('throttle:manage-appointment')
     ->name('appointment.manage');
+
+// Cuenta del cliente final
+Route::middleware('throttle:manage-appointment')->group(function () {
+    Route::get('/cuenta/entrar', ClientAuth::class)->name('client.login');
+    Route::get('/cuenta/registro', ClientAuth::class)->name('client.register');
+});
+Route::get('/cuenta', MyAppointments::class)->middleware('auth:client')->name('client.appointments');
 
 // PWA
 Route::get('/manifest.webmanifest', [PwaController::class, 'manifest'])->name('pwa.manifest');

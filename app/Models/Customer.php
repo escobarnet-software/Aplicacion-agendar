@@ -7,6 +7,7 @@ use App\Models\Concerns\StoresDatesInUtc;
 use App\Support\Phone;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Customer extends Model
@@ -16,7 +17,7 @@ class Customer extends Model
     protected $attributes = ['no_show_count' => 0];
 
     protected $fillable = [
-        'business_id', 'name', 'phone', 'email', 'notes', 'whatsapp_consent_at', 'no_show_count',
+        'business_id', 'client_account_id', 'name', 'phone', 'email', 'notes', 'whatsapp_consent_at', 'no_show_count',
     ];
 
     protected function casts(): array
@@ -25,6 +26,11 @@ class Customer extends Model
             'whatsapp_consent_at' => 'datetime',
             'no_show_count' => 'integer',
         ];
+    }
+
+    public function clientAccount(): BelongsTo
+    {
+        return $this->belongsTo(ClientAccount::class);
     }
 
     public function appointments(): HasMany

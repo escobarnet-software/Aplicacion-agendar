@@ -3,19 +3,23 @@
 namespace App\Livewire\Booking;
 
 use App\Actions\BookAppointment;
+use App\Actions\RegisterClientAccount;
 use App\Enums\AppointmentSource;
+use App\Enums\AppointmentStatus;
 use App\Exceptions\BusinessReadOnlyException;
 use App\Exceptions\SlotUnavailableException;
 use App\Models\Appointment;
 use App\Models\BookingSearch;
 use App\Models\Business;
+use App\Models\ClientAccount;
+use App\Models\Customer;
 use App\Models\Service;
 use App\Models\Staff;
-use App\Rules\SalvadoranPhone;
 use App\Services\AvailabilityService;
 use App\Support\CurrentBusiness;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -49,6 +53,19 @@ class BookingPage extends Component
     public string $email = '';
 
     public bool $consent = true;
+
+    /** register | login: formulario de cuenta en el paso de datos */
+    public string $authMode = 'register';
+
+    public string $dui = '';
+
+    public string $password = '';
+
+    public string $password_confirmation = '';
+
+    public string $loginEmail = '';
+
+    public string $loginPassword = '';
 
     public string $notes = '';
 
@@ -245,6 +262,58 @@ class BookingPage extends Component
         };
     }
 
+    #[Computed]
+    public function client(): ?ClientAccount
+    {
+        return Auth::guard('client')->user();
+    }
+
+    public function registerClient(RegisterClientAccount $register): void
+    {
+        if (RateLimiter::tooManyAttempts('client-register:'.request()->ip(), 5)) {
+            $this->addError('email', 'Demasiados intentos. Espere unos minutos.');
+
+            return;
+        }
+        RateLimiter::hit('client-register:'.request()->ip(), 600);
+
+        $register->handle([
+            'name' => $this->name, 'dui' => $this->dui, 'phone' => $this->phone, 'email' => $this->email,
+            'password' => $this->password, 'password_confirmation' => $this->password_confirmation,
+        ]);
+
+        $this->reset('password', 'password_confirmation');
+        unset($this->client);
+    }
+
+    public function loginClient(): void
+    {
+        $key = 'client-login:'.request()->ip();
+
+        if (RateLimiter::tooManyAttempts($key, 6)) {
+            $this->addError('loginEmail', 'Demasiados intentos. Espere un minuto.');
+
+            return;
+        }
+
+        if (! Auth::guard('client')->attempt(['email' => strtolower(trim($this->loginEmail)), 'password' => $this->loginPassword, 'is_active' => true], true)) {
+            RateLimiter::hit($key, 60);
+            $this->addError('loginEmail', 'El correo o la contraseña no coinciden.');
+
+            return;
+        }
+
+        session()->regenerate();
+        $this->reset('loginPassword');
+        unset($this->client);
+    }
+
+    public function logoutClient(): void
+    {
+        Auth::guard('client')->logout();
+        unset($this->client);
+    }
+
     public function book(BookAppointment $booking): void
     {
         // Honeypot y trampa de tiempo: un bot llena todo en menos de 3 segundos.
@@ -264,16 +333,30 @@ class BookingPage extends Component
 
         RateLimiter::hit($key, 60);
 
-        $this->validate([
-            'name' => ['required', 'string', 'min:3', 'max:120'],
-            'phone' => ['required', new SalvadoranPhone],
-            'email' => ['nullable', 'email', 'max:255'],
-            'notes' => ['nullable', 'string', 'max:300'],
-        ], [
-            'name.required' => 'Escriba su nombre completo.',
-            'name.min' => 'Escriba su nombre completo.',
-            'email.email' => 'Escriba un correo válido, con @, o déjelo vacío.',
-        ]);
+        $client = $this->client;
+
+        if (! $client) {
+            $this->addError('form', 'Para reservar necesita su cuenta con DUI. Créela o inicie sesión.');
+
+            return;
+        }
+
+        $this->validate(['notes' => ['nullable', 'string', 'max:300']]);
+
+        // Máximo de citas activas por cliente en este negocio (evita reservas por gusto).
+        $max = (int) $this->business->setting('max_active_per_client', 3);
+        $active = Appointment::withoutGlobalScopes()
+            ->where('business_id', $this->businessId)
+            ->whereHas('customer', fn ($q) => $q->withoutGlobalScopes()->where('client_account_id', $client->id))
+            ->whereIn('status', [AppointmentStatus::Pending->value, AppointmentStatus::Confirmed->value])
+            ->where('starts_at', '>', now())
+            ->count();
+
+        if ($active >= $max) {
+            $this->addError('form', "Ya tiene {$active} citas activas en este negocio. Puede ver o cancelar alguna desde «Mis citas».");
+
+            return;
+        }
 
         if (! $this->chosenSlot || ! $this->service) {
             $this->step = 'time';
@@ -285,20 +368,23 @@ class BookingPage extends Component
         $start = CarbonImmutable::parse("{$this->date} {$time}", $this->business->timezone);
         $staff = $this->staff ?? $this->staffOptions->firstWhere('id', (int) $staffId);
 
+        $customer = Customer::withoutGlobalScopes()->firstOrNew(['business_id' => $this->businessId, 'phone' => $client->phone]);
+        $customer->fill(['name' => $client->name, 'email' => $client->email, 'client_account_id' => $client->id]);
+        if ($this->consent && ! $customer->whatsapp_consent_at) {
+            $customer->whatsapp_consent_at = now();
+        }
+        $customer->save();
+
         try {
             $appointment = $booking->handle(
                 business: $this->business,
                 service: $this->service,
                 staff: $staff,
                 start: $start,
-                customerData: [
-                    'name' => trim($this->name),
-                    'phone' => $this->phone,
-                    'email' => $this->email ?: null,
-                    'whatsapp_consent' => $this->consent,
-                ],
+                customerData: [],
                 source: AppointmentSource::PublicPage,
                 notes: $this->notes ?: null,
+                customer: $customer,
             );
         } catch (SlotUnavailableException $e) {
             $this->chosenSlot = null;

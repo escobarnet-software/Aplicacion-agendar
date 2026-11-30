@@ -1,0 +1,44 @@
+<div class="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center px-4 py-10">
+    <a href="{{ route('home') }}" class="mx-auto flex items-center gap-2 font-semibold"><x-logo-mark :size="32" />{{ config('saas.name') }}</a>
+
+    <main class="enter mt-8 rounded-3xl bg-white p-6 ring-1 ring-black/5 sm:p-8">
+        <h1 class="text-2xl font-semibold tracking-tight">{{ $mode === 'register' ? 'Crear mi cuenta' : 'Mis citas' }}</h1>
+        <p class="mt-1 text-[15px] text-slate-600">{{ $mode === 'register' ? 'Con su DUI, una sola vez. Le sirve en todos los negocios.' : 'Entre para ver, confirmar o cambiar sus citas.' }}</p>
+
+        @if ($mode === 'register')
+            <form wire:submit="register" class="mt-6 grid gap-4" novalidate>
+                @foreach ([
+                    ['name', 'Nombre completo (como en su DUI)', 'text', 'name', null],
+                    ['dui', 'DUI', 'text', 'off', '01234567-8'],
+                    ['phone', 'WhatsApp', 'tel', 'tel-national', '7000 0000'],
+                    ['email', 'Correo electrónico', 'email', 'email', null],
+                    ['password', 'Contraseña', 'password', 'new-password', null],
+                    ['password_confirmation', 'Repita la contraseña', 'password', 'new-password', null],
+                ] as [$f, $label, $type, $auto, $ph])
+                    <div>
+                        <label for="{{ $f }}" class="mb-1.5 block text-sm font-medium">{{ $label }}</label>
+                        <input id="{{ $f }}" type="{{ $type }}" wire:model="{{ $f }}" autocomplete="{{ $auto }}" @if ($ph) placeholder="{{ $ph }}" @endif
+                            @if ($f === 'dui' || $f === 'phone') inputmode="numeric" @endif class="field" @error($f) aria-invalid="true" aria-describedby="{{ $f }}-e" @enderror>
+                        @error($f)<p id="{{ $f }}-e" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
+                    </div>
+                @endforeach
+                <button type="submit" class="press brand-bg flex h-12 items-center justify-center rounded-xl font-medium">Crear cuenta</button>
+                <p class="text-center text-sm text-slate-600">¿Ya tiene cuenta? <a href="{{ route('client.login') }}" class="font-medium underline underline-offset-2">Entrar</a></p>
+            </form>
+        @else
+            <form wire:submit="login" class="mt-6 grid gap-4" novalidate>
+                <div>
+                    <label for="email" class="mb-1.5 block text-sm font-medium">Correo electrónico</label>
+                    <input id="email" type="email" wire:model="email" autocomplete="email" class="field" @error('email') aria-invalid="true" aria-describedby="email-e" @enderror>
+                    @error('email')<p id="email-e" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label for="password" class="mb-1.5 block text-sm font-medium">Contraseña</label>
+                    <input id="password" type="password" wire:model="password" autocomplete="current-password" class="field">
+                </div>
+                <button type="submit" class="press brand-bg flex h-12 items-center justify-center rounded-xl font-medium">Entrar</button>
+                <p class="text-center text-sm text-slate-600">¿No tiene cuenta? <a href="{{ route('client.register') }}" class="font-medium underline underline-offset-2">Crear cuenta</a></p>
+            </form>
+        @endif
+    </main>
+</div>

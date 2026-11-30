@@ -131,6 +131,10 @@ class BusinessSettings extends Page
                             Select::make('settings.cancellation_notice_hours')->label('El cliente puede cancelar o reprogramar hasta')
                                 ->options([1 => '1 hora antes', 2 => '2 horas antes', 4 => '4 horas antes', 12 => '12 horas antes', 24 => '24 horas antes', 48 => '48 horas antes'])
                                 ->required()->native(false),
+                            Select::make('settings.max_active_per_client')->label('Citas activas por cliente')
+                                ->helperText('Cuántas citas futuras puede tener a la vez una misma persona (cuenta con DUI).')
+                                ->options([1 => '1 cita', 2 => '2 citas', 3 => '3 citas', 5 => '5 citas', 10 => '10 citas'])
+                                ->required()->native(false),
                             Textarea::make('settings.booking_message')->label('Mensaje en su página de reservas (opcional)')
                                 ->placeholder('Le pedimos llegar 10 minutos antes de su cita.')
                                 ->rows(2)->maxLength(300)->columnSpanFull(),
@@ -156,7 +160,7 @@ class BusinessSettings extends Page
         $oldSlug = $business->slug;
 
         $settings = $data['settings'] ?? [];
-        foreach (['slot_interval', 'min_notice_minutes', 'max_days_ahead', 'cancellation_notice_hours'] as $int) {
+        foreach (['slot_interval', 'min_notice_minutes', 'max_days_ahead', 'cancellation_notice_hours', 'max_active_per_client'] as $int) {
             $settings[$int] = (int) $settings[$int];
         }
         $settings['booking_enabled'] = (bool) ($settings['booking_enabled'] ?? true);

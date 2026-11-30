@@ -28,6 +28,7 @@ class Business extends Model implements HasAvatar, HasName
         'reminder_2h_enabled' => true,
         'booking_enabled' => true,
         'booking_message' => null,
+        'max_active_per_client' => 3,
     ];
 
     protected $fillable = [
