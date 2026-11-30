@@ -2,6 +2,7 @@
 
 namespace App\Filament\App\Pages;
 
+use App\Filament\App\Actions\ExportExcelAction;
 use App\Filament\App\Resources\Appointments\Pages\CreateAppointment;
 use App\Filament\App\Widgets\AgendaCalendar;
 use App\Models\Appointment;
@@ -47,6 +48,7 @@ class Agenda extends Page
     protected function getHeaderActions(): array
     {
         return [
+            ExportExcelAction::make('export', 'agenda', fn ($e, $d) => $e->appointments($d['from'] ?? null, $d['to'] ?? null, isset($d['staff_id']) ? (int) $d['staff_id'] : null), withStaff: true),
             Action::make('new')
                 ->label('Nueva cita')
                 ->icon(Heroicon::Plus)

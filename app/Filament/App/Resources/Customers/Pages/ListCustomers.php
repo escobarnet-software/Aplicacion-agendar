@@ -2,11 +2,11 @@
 
 namespace App\Filament\App\Resources\Customers\Pages;
 
+use App\Filament\App\Actions\ExportExcelAction;
+use App\Filament\App\Actions\ImportSpreadsheetAction;
 use App\Filament\App\Resources\Customers\CustomerResource;
-use App\Filament\Imports\CustomerImporter;
 use App\Models\Customer;
 use Filament\Actions\CreateAction;
-use Filament\Actions\ImportAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\ListRecords;
 
@@ -17,12 +17,8 @@ class ListCustomers extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            ImportAction::make()
-                ->label('Importar CSV')
-                ->color('gray')
-                ->importer(CustomerImporter::class)
-                ->options(['business_id' => Filament::getTenant()->getKey()])
-                ->visible(fn () => auth()->user()->can('create', Customer::class)),
+            ExportExcelAction::make('export', 'clientes', fn ($e, $d) => $e->customers($d['from'] ?? null, $d['to'] ?? null)),
+            ImportSpreadsheetAction::make('customers')->visible(fn () => auth()->user()->can('create', Customer::class)),
             CreateAction::make()
                 ->label('Nuevo cliente')
                 ->slideOver()

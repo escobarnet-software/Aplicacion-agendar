@@ -4,6 +4,8 @@ namespace App\Filament\App\Resources\Appointments\Pages;
 
 use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
+use App\Filament\App\Actions\ExportExcelAction;
+use App\Filament\App\Actions\ImportSpreadsheetAction;
 use App\Filament\App\Resources\Appointments\AppointmentResource;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
@@ -16,7 +18,11 @@ class ListAppointments extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Nueva cita')];
+        return [
+            ExportExcelAction::make('export', 'citas', fn ($e, $d) => $e->appointments($d['from'] ?? null, $d['to'] ?? null, isset($d['staff_id']) ? (int) $d['staff_id'] : null), withStaff: true),
+            ImportSpreadsheetAction::make('appointments')->visible(fn () => auth()->user()->managesAllAppointments()),
+            CreateAction::make()->label('Nueva cita'),
+        ];
     }
 
     public function getDefaultActiveTab(): string|int|null
