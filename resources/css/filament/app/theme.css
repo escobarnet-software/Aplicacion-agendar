@@ -1,0 +1,47 @@
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+@import '../../../../vendor/guava/calendar/resources/css/theme.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+@source '../../../../vendor/guava/calendar/resources/**/*';
+@source '../../../../vendor/stechstudio/filament-impersonate/resources/**/*';
+
+/*
+ * Ajustes de marca: esquinas más suaves, sombras discretas y números tabulares
+ * en tablas y estadísticas para que las cifras no "bailen".
+ */
+@layer components {
+    .fi-section,
+    .fi-wi-stats-overview-stat,
+    .fi-ta-ctn {
+        @apply rounded-2xl;
+    }
+
+    .fi-wi-stats-overview-stat-value,
+    .fi-ta-text-item {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .fi-sidebar-item-btn {
+        @apply rounded-xl;
+    }
+
+    /* Agenda */
+    .ec {
+        --ec-border-color: var(--color-gray-200);
+        font-size: 0.8125rem;
+    }
+
+    .dark .ec {
+        --ec-border-color: rgb(255 255 255 / 0.1);
+    }
+
+    .ec-event {
+        border-radius: 0.5rem;
+        box-shadow: none;
+    }
+
+    .ec-toolbar .ec-button {
+        border-radius: 0.625rem;
+    }
+}

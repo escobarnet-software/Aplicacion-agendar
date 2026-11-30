@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Providers\Filament;
+
+use App\Filament\App\Pages\Auth\RegisterBusiness;
+use App\Filament\App\Pages\Dashboard;
+use App\Http\Middleware\EnsureBusinessOnboarded;
+use App\Http\Middleware\SetCurrentBusiness;
+use App\Models\Business;
+use Filament\Http\Middleware\Authenticate;
+use Filament\Http\Middleware\AuthenticateSession;
+use Filament\Http\Middleware\DisableBladeIconComponents;
+use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationGroup;
+use Filament\Panel;
+use Filament\PanelProvider;
+use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
+
+class AppPanelProvider extends PanelProvider
+{
+    public function panel(Panel $panel): Panel
+    {
+        return $panel
+            ->default()
+            ->id('app')
+            ->path('app')
+            ->login()
+            ->registration(RegisterBusiness::class)
+            ->passwordReset()
+            ->emailVerification()
+            ->profile(isSimple: false)
+            ->tenant(Business::class, slugAttribute: 'slug')
+            ->brandName(config('saas.name'))
+            ->brandLogo(fn () => view('filament.brand'))
+            ->brandLogoHeight('2rem')
+            ->favicon(asset('icons/favicon-32.png'))
+            ->colors([
+                'primary' => Color::Blue,
+                'gray' => Color::Slate,
+            ])
+            ->font('Inter')
+            ->viteTheme('resources/css/filament/app/theme.css')
+            ->darkMode()
+            ->sidebarCollapsibleOnDesktop()
+            ->maxContentWidth('full')
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('60s')
+            ->unsavedChangesAlerts()
+            ->navigationGroups([
+                NavigationGroup::make('Agenda'),
+                NavigationGroup::make('Mi negocio'),
+                NavigationGroup::make('Cuenta'),
+            ])
+            ->discoverResources(in: app_path('Filament/App/Resources'), for: 'App\\Filament\\App\\Resources')
+            ->discoverPages(in: app_path('Filament/App/Pages'), for: 'App\\Filament\\App\\Pages')
+            ->discoverWidgets(in: app_path('Filament/App/Widgets'), for: 'App\\Filament\\App\\Widgets')
+            ->pages([Dashboard::class])
+            ->widgets([])
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('pwa.head', ['context' => 'panel']))
+            ->renderHook(PanelsRenderHook::BODY_START, fn () => view('filament.app.subscription-banner'))
+            ->middleware([
+                EncryptCookies::class,
+                AddQueuedCookiesToResponse::class,
+                StartSession::class,
+                AuthenticateSession::class,
+                ShareErrorsFromSession::class,
+                PreventRequestForgery::class,
+                SubstituteBindings::class,
+                DisableBladeIconComponents::class,
+                DispatchServingFilamentEvent::class,
+            ])
+            ->tenantMiddleware([
+                SetCurrentBusiness::class,
+                EnsureBusinessOnboarded::class,
+            ], isPersistent: true)
+            ->authMiddleware([
+                Authenticate::class,
+            ]);
+    }
+}
