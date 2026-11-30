@@ -40,6 +40,15 @@ Los clientes reservan en línea las 24 horas y reciben recordatorios por WhatsAp
 - Pest 4, Laravel Pint, Larastan
 - `guava/calendar` (agenda), `stechstudio/filament-impersonate`, `spatie/laravel-backup`, `simplesoftwareio/simple-qrcode`
 
+## Probarla en el celular hoy (Render, gratis)
+
+1. Entre a [render.com](https://render.com) con su cuenta de GitHub.
+2. **New → Blueprint** → elija el repositorio `Aplicacion-agendar` → **Apply**. Render crea la app y la base de datos a partir de `render.yaml`.
+3. Espere a que termine el primer despliegue (10 a 15 minutos) y abra la URL `https://puntual-demo-xxxx.onrender.com` en Chrome de su Android.
+4. Menú ⋮ → **Instalar app** (o *Agregar a pantalla principal*).
+
+Es una demo: el plan gratis se duerme tras 15 minutos sin uso (la primera visita tarda unos 50 segundos en despertar), la base de datos gratis vence a los 30 días y WhatsApp está en modo simulado (`WHATSAPP_FAKE=true`).
+
 ## Instalación local
 
 ```bash

@@ -1,0 +1,14 @@
+vendor
+node_modules
+public/build
+public/css/filament
+public/js/filament
+public/fonts/filament
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/app/private/*
+.env
+.git
+.taste-skill

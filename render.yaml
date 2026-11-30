@@ -1,0 +1,48 @@
+# Despliegue de demostración en Render: render.com → New → Blueprint → elija este repositorio.
+services:
+  - type: web
+    name: puntual-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: Puntual
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        generateValue: true
+      - key: APP_LOCALE
+        value: es
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: puntual-db
+          property: connectionString
+      - key: SESSION_DRIVER
+        value: database
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: MAIL_MAILER
+        value: log
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: SEED_DEMO
+        value: "true"
+      - key: WHATSAPP_FAKE
+        value: "true"
+      - key: SUPER_ADMIN_EMAIL
+        value: admin@escobarnet.test
+      - key: SUPER_ADMIN_PASSWORD
+        value: password
+
+databases:
+  - name: puntual-db
+    plan: free
+    databaseName: puntual
+    user: puntual
