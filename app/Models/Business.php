@@ -133,6 +133,11 @@ class Business extends Model implements HasAvatar, HasName
         return $this->hasMany(MessageLog::class);
     }
 
+    public function scheduleRequests(): HasMany
+    {
+        return $this->hasMany(ScheduleRequest::class);
+    }
+
     public function messageCredits(): HasMany
     {
         return $this->hasMany(MessageCredit::class);

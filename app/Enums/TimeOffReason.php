@@ -9,6 +9,7 @@ enum TimeOffReason: string implements HasLabel
     case Vacation = 'vacaciones';
     case Lunch = 'almuerzo';
     case Holiday = 'feriado';
+    case Sickness = 'incapacidad';
     case Other = 'otro';
 
     public function getLabel(): string
@@ -17,6 +18,7 @@ enum TimeOffReason: string implements HasLabel
             self::Vacation => 'Vacaciones',
             self::Lunch => 'Almuerzo',
             self::Holiday => 'Feriado',
+            self::Sickness => 'Incapacidad',
             self::Other => 'Otro',
         };
     }

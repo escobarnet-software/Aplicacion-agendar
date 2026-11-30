@@ -6,9 +6,9 @@ use App\Filament\App\Resources\Services\ServiceResource;
 use App\Models\Business;
 use App\Models\Service;
 use App\Models\Staff;
-use App\Models\WorkingHour;
 use App\Rules\SalvadoranPhone;
 use App\Services\PlanLimitService;
+use App\Services\ScheduleService;
 use App\Support\ElSalvador;
 use App\Support\Phone;
 use App\Support\ServiceSuggestions;
@@ -217,16 +217,12 @@ class Onboarding extends Page
 
                 $staff->services()->sync($serviceIds);
 
-                foreach ($blocks as [$day, $start, $end]) {
-                    WorkingHour::create([
-                        'business_id' => $business->id,
-                        'staff_id' => $staff->id,
-                        'day_of_week' => $day,
-                        'starts_at' => $start,
-                        'ends_at' => $end,
-                    ]);
-                }
             }
+
+            app(ScheduleService::class)->setBusinessHours(
+                $business,
+                array_map(fn ($b) => ['day_of_week' => $b[0], 'starts_at' => $b[1], 'ends_at' => $b[2]], $blocks),
+            );
         });
 
         Notification::make()->success()->title('¡Listo! Su agenda está configurada.')->send();

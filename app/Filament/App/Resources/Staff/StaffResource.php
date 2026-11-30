@@ -11,6 +11,7 @@ use App\Models\Staff;
 use App\Models\User;
 use App\Models\WorkingHour;
 use App\Services\PlanLimitService;
+use App\Services\ScheduleService;
 use App\Support\Avatar;
 use BackedEnum;
 use Closure;
@@ -89,9 +90,20 @@ class StaffResource extends Resource
                         ->bulkToggleable(),
                 ]),
             Section::make('Horario de atención')
-                ->description('Puede agregar varios bloques por día, por ejemplo 8:00–12:00 y 14:00–18:00.')
                 ->schema([
+                    Select::make('schedule_mode')
+                        ->label('Tipo de horario')
+                        ->options([
+                            Staff::MODE_FIXED => 'Horario del negocio (fijo)',
+                            Staff::MODE_CUSTOM => 'Horario personalizado',
+                        ])
+                        ->default(Staff::MODE_FIXED)
+                        ->required()
+                        ->live()
+                        ->native(false)
+                        ->helperText(fn () => 'Horario del negocio: '.ScheduleService::describe(app(ScheduleService::class)->businessHours(Filament::getTenant())).'. Se cambia en Configuración.'),
                     Repeater::make('workingHours')
+                        ->visible(fn (Get $get) => $get('schedule_mode') === Staff::MODE_CUSTOM)
                         ->hiddenLabel()
                         ->relationship('workingHours')
                         ->addActionLabel('Agregar horario')

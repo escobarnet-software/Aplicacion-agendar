@@ -17,10 +17,14 @@ class Staff extends Model
 
     protected $table = 'staff';
 
-    protected $attributes = ['is_active' => true, 'color' => '#2563EB', 'sort_order' => 0];
+    protected $attributes = ['is_active' => true, 'color' => '#2563EB', 'sort_order' => 0, 'schedule_mode' => 'fijo'];
+
+    public const MODE_FIXED = 'fijo';
+
+    public const MODE_CUSTOM = 'personalizado';
 
     protected $fillable = [
-        'business_id', 'user_id', 'name', 'specialty', 'color', 'photo_path', 'is_active', 'sort_order',
+        'business_id', 'user_id', 'name', 'specialty', 'color', 'photo_path', 'is_active', 'schedule_mode', 'sort_order',
     ];
 
     protected function casts(): array
@@ -52,6 +56,11 @@ class Staff extends Model
     public function appointments(): HasMany
     {
         return $this->hasMany(Appointment::class);
+    }
+
+    public function usesBusinessHours(): bool
+    {
+        return $this->schedule_mode !== self::MODE_CUSTOM;
     }
 
     public function photoUrl(): ?string

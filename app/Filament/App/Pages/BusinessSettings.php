@@ -4,7 +4,9 @@ namespace App\Filament\App\Pages;
 
 use App\Enums\BusinessType;
 use App\Models\Business;
+use App\Models\WorkingHour;
 use App\Rules\SalvadoranPhone;
+use App\Services\ScheduleService;
 use App\Support\ElSalvador;
 use App\Support\Phone;
 use BackedEnum;
@@ -12,9 +14,11 @@ use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -57,6 +61,7 @@ class BusinessSettings extends Page
             ...$business->only(['name', 'slug', 'type', 'logo_path', 'brand_color', 'email', 'address', 'municipality', 'department']),
             'phone' => Phone::display($business->phone),
             'settings' => $business->allSettings(),
+            'business_hours' => app(ScheduleService::class)->businessHours($business),
         ]);
     }
 
@@ -95,11 +100,27 @@ class BusinessSettings extends Page
                                 ->columnSpanFull(),
                         ]),
                     ]),
+                    Tab::make('Horario del negocio')->icon(Heroicon::OutlinedClock)->schema([
+                        Section::make()
+                            ->description('Es el horario fijo: lo usan todos los profesionales en modo «Horario del negocio». Puede agregar dos bloques el mismo día para cerrar al almuerzo.')
+                            ->schema([
+                                Repeater::make('business_hours')
+                                    ->hiddenLabel()
+                                    ->addActionLabel('Agregar horario')
+                                    ->reorderable(false)
+                                    ->columns(3)
+                                    ->schema([
+                                        Select::make('day_of_week')->label('Día')->options(WorkingHour::DAYS)->required()->native(false),
+                                        TimePicker::make('starts_at')->label('Abre')->seconds(false)->required()->native(false)->minutesStep(5),
+                                        TimePicker::make('ends_at')->label('Cierra')->seconds(false)->required()->native(false)->minutesStep(5)->after('starts_at'),
+                                    ]),
+                            ]),
+                    ]),
                     Tab::make('Reservas')->icon(Heroicon::OutlinedCalendarDays)->schema([
                         Section::make()->columns(['default' => 1, 'md' => 2])->schema([
                             Toggle::make('settings.booking_enabled')->label('Recibir reservas en línea')->columnSpanFull(),
                             Select::make('settings.slot_interval')->label('Mostrar horarios cada')
-                                ->options([10 => '10 minutos', 15 => '15 minutos', 20 => '20 minutos', 30 => '30 minutos', 60 => '1 hora'])
+                                ->options(collect(range(5, 60, 5))->mapWithKeys(fn ($m) => [$m => $m === 60 ? '1 hora' : "{$m} minutos"])->all())
                                 ->required()->native(false),
                             Select::make('settings.min_notice_minutes')->label('Anticipación mínima para reservar')
                                 ->options([0 => 'Sin mínimo', 30 => '30 minutos', 60 => '1 hora', 120 => '2 horas', 240 => '4 horas', 720 => '12 horas', 1440 => '1 día'])
@@ -146,6 +167,14 @@ class BusinessSettings extends Page
             'phone' => Phone::normalize($data['phone']),
             'settings' => array_merge($business->settings ?? [], $settings),
         ])->save();
+
+        try {
+            app(ScheduleService::class)->setBusinessHours($business->fresh(), $data['business_hours'] ?? []);
+        } catch (\InvalidArgumentException $e) {
+            Notification::make()->danger()->title('Revise el horario del negocio')->body($e->getMessage())->send();
+
+            return;
+        }
 
         Notification::make()->success()->title('Cambios guardados')->send();
 

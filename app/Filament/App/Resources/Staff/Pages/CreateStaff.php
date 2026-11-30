@@ -3,7 +3,9 @@
 namespace App\Filament\App\Resources\Staff\Pages;
 
 use App\Filament\App\Resources\Staff\StaffResource;
+use App\Models\Staff;
 use App\Services\PlanLimitService;
+use App\Services\ScheduleService;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
@@ -29,5 +31,12 @@ class CreateStaff extends CreateRecord
     protected function getRedirectUrl(): string
     {
         return $this->getResource()::getUrl('index');
+    }
+
+    protected function afterCreate(): void
+    {
+        if ($this->record->usesBusinessHours()) {
+            app(ScheduleService::class)->setMode($this->record, Staff::MODE_FIXED);
+        }
     }
 }

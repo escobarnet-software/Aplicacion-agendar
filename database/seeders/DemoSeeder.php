@@ -216,6 +216,7 @@ class DemoSeeder extends Seeder
     {
         $staff = Staff::create([
             'business_id' => $business->id,
+            'schedule_mode' => Staff::MODE_CUSTOM,
             'user_id' => $userId,
             'name' => $name,
             'specialty' => $specialty,
