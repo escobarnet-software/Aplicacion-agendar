@@ -10,7 +10,7 @@ class RevenueByServiceChart extends ChartWidget
 {
     protected ?string $heading = 'Ingresos estimados por servicio';
 
-    protected static ?int $sort = 3;
+    protected static ?int $sort = 4;
 
     protected int|string|array $columnSpan = ['default' => 'full', 'xl' => 2];
 

@@ -10,7 +10,7 @@ class NoShowTrendChart extends ChartWidget
 {
     protected ?string $heading = 'Inasistencia por mes';
 
-    protected static ?int $sort = 4;
+    protected static ?int $sort = 5;
 
     protected int|string|array $columnSpan = ['default' => 'full', 'xl' => 2];
 

@@ -7,6 +7,7 @@ use App\Enums\AppointmentSource;
 use App\Exceptions\BusinessReadOnlyException;
 use App\Exceptions\SlotUnavailableException;
 use App\Models\Appointment;
+use App\Models\BookingSearch;
 use App\Models\Business;
 use App\Models\Service;
 use App\Models\Staff;
@@ -186,6 +187,28 @@ class BookingPage extends Component
         $this->step = 'time';
         $this->date = array_key_first($this->days);
         unset($this->timeSlots);
+        $this->trackSearch();
+    }
+
+    /** Registra qué día miró el cliente: alimenta el reporte de demanda. */
+    protected function trackSearch(): void
+    {
+        if (! $this->date || ! $this->serviceId) {
+            return;
+        }
+
+        try {
+            BookingSearch::create([
+                'business_id' => $this->businessId,
+                'service_id' => $this->serviceId,
+                'staff_id' => $this->staff?->id,
+                'searched_date' => $this->date,
+                'slots_available' => count($this->timeSlots),
+                'session_hash' => hash('sha256', session()->getId()),
+            ]);
+        } catch (\Throwable) {
+            // la estadística nunca debe interrumpir una reserva
+        }
     }
 
     public function selectDate(string $date): void
@@ -197,6 +220,7 @@ class BookingPage extends Component
         $this->date = $date;
         $this->chosenSlot = null;
         unset($this->timeSlots);
+        $this->trackSearch();
     }
 
     public function selectSlot(string $time): void

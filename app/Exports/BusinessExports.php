@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\Service;
 use App\Models\Staff;
 use App\Models\TimeOff;
+use App\Services\DemandReport;
 use App\Support\Excel\ExcelReport;
 use App\Support\Phone;
 use Carbon\CarbonImmutable;
@@ -126,6 +127,46 @@ class BusinessExports
                     'revenue' => $g->whereIn('status', [AppointmentStatus::Completed->getLabel()])->sum('price'),
                 ];
             })->values();
+    }
+
+    /**
+     * Reporte personalizado por rango: citas (general, resumen y hoja por mes) más las
+     * secciones elegidas: clientes nuevos y demanda por día, hora y mapa de calor.
+     *
+     * @param  array<int, string>  $sections  clientes | demanda
+     */
+    public function custom(string $from, string $to, array $sections = ['clientes', 'demanda']): ExcelReport
+    {
+        $report = $this->appointments($from, $to);
+        [$start, $end] = $this->range($from, $to);
+
+        if (in_array('clientes', $sections, true)) {
+            $new = Customer::query()->where('business_id', $this->business->id)->whereBetween('created_at', [$start, $end])
+                ->withCount('appointments')->orderBy('created_at')->get()
+                ->map(fn (Customer $c) => ['name' => $c->name, 'phone' => Phone::display($c->phone), 'email' => $c->email, 'appointments' => $c->appointments_count, 'created' => CarbonImmutable::instance($c->created_at)]);
+            $report->addSheet('Clientes nuevos', [
+                'name' => ['Cliente', 'text', 30], 'phone' => ['WhatsApp', 'text', 12], 'email' => ['Correo', 'text', 28],
+                'appointments' => ['Citas', 'int'], 'created' => ['Registrado', 'date', 14],
+            ], $new);
+        }
+
+        if (in_array('demanda', $sections, true)) {
+            $demand = DemandReport::for($this->business, $start, $end);
+            $report->addSheet('Demanda por día', [
+                'day' => ['Día', 'text', 14], 'requested' => ['Citas solicitadas', 'int', 18], 'searched' => ['Veces buscado en línea', 'int', 22], 'conversion' => ['% que terminó en reserva', 'percent', 22],
+            ], $demand->byWeekday());
+            $report->addSheet('Demanda por hora', ['hour' => ['Hora', 'text', 14], 'requested' => ['Citas solicitadas', 'int', 18]], $demand->byHour());
+
+            $heat = $demand->heatmap();
+            $cols = ['day' => ['Día', 'text', 14]];
+            foreach ($heat['hours'] as $i => $label) {
+                $cols['h'.$i] = [$label, 'int', 11];
+            }
+            $report->addSheet('Mapa de calor', $cols, collect($heat['rows'])->map(fn ($r) => ['day' => $r['day']] + collect($r['cells'])->mapWithKeys(fn ($v, $i) => ['h'.$i => $v])->all()));
+            $report->addSheet('Días más buscados', ['date' => ['Fecha', 'date'], 'searches' => ['Búsquedas', 'int']], $demand->topSearchedDates(31));
+        }
+
+        return $report;
     }
 
     public function customers(?string $from = null, ?string $to = null): ExcelReport

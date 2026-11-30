@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\App\Pages\Auth\RegisterBusiness;
 use App\Filament\App\Pages\Dashboard;
 use App\Filament\App\Widgets\BusinessStats;
+use App\Filament\App\Widgets\DemandOverview;
 use App\Filament\App\Widgets\NoShowTrendChart;
 use App\Filament\App\Widgets\RecoveredAppointments;
 use App\Filament\App\Widgets\RevenueByServiceChart;
@@ -72,6 +73,7 @@ class AppPanelProvider extends PanelProvider
             ->widgets([
                 RecoveredAppointments::class,
                 BusinessStats::class,
+                DemandOverview::class,
                 RevenueByServiceChart::class,
                 NoShowTrendChart::class,
                 TodayAppointments::class,
