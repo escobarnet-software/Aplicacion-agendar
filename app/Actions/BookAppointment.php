@@ -1,0 +1,140 @@
+<?php
+
+namespace App\Actions;
+
+use App\Enums\AppointmentSource;
+use App\Enums\AppointmentStatus;
+use App\Enums\MessageTemplate;
+use App\Exceptions\BusinessReadOnlyException;
+use App\Exceptions\SlotUnavailableException;
+use App\Jobs\SendAppointmentMessage;
+use App\Models\Appointment;
+use App\Models\Business;
+use App\Models\Customer;
+use App\Models\Service;
+use App\Models\Staff;
+use App\Models\User;
+use App\Services\AvailabilityService;
+use App\Support\Phone;
+use Carbon\CarbonInterface;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+
+class BookAppointment
+{
+    public function __construct(protected AvailabilityService $availability) {}
+
+    /**
+     * Crea una cita de forma segura ante reservas simultáneas.
+     *
+     * @param  array{name: string, phone: string, email?: ?string, whatsapp_consent?: bool}  $customerData
+     */
+    public function handle(
+        Business $business,
+        Service $service,
+        ?Staff $staff,
+        CarbonInterface $start,
+        array $customerData,
+        AppointmentSource $source = AppointmentSource::Panel,
+        ?string $notes = null,
+        ?User $createdBy = null,
+        ?Customer $customer = null,
+    ): Appointment {
+        if (! $business->isWritable()) {
+            throw new BusinessReadOnlyException;
+        }
+
+        $enforceRules = $source === AppointmentSource::PublicPage;
+
+        if ($staff === null) {
+            $staff = $this->pickStaff($business, $service, $start, $enforceRules);
+        }
+
+        try {
+            $appointment = DB::transaction(function () use ($business, $service, $staff, $start, $customerData, $source, $notes, $createdBy, $customer, $enforceRules) {
+                // Bloqueo de la fila del profesional: serializa reservas concurrentes.
+                Staff::withoutGlobalScopes()->whereKey($staff->id)->lockForUpdate()->first();
+
+                if (! $this->availability->isAvailable($staff, $service, $start, null, $enforceRules)) {
+                    throw SlotUnavailableException::taken();
+                }
+
+                $customer ??= $this->resolveCustomer($business, $customerData);
+                $duration = $service->durationFor($staff);
+                $end = $start->copy()->addMinutes($duration);
+
+                return Appointment::withoutGlobalScopes()->create([
+                    'business_id' => $business->id,
+                    'customer_id' => $customer->id,
+                    'staff_id' => $staff->id,
+                    'service_id' => $service->id,
+                    'starts_at' => $start,
+                    'ends_at' => $end,
+                    'blocked_until' => $end->copy()->addMinutes($service->buffer_minutes),
+                    'status' => AppointmentStatus::Pending,
+                    'source' => $source,
+                    'price' => $service->priceFor($staff),
+                    'notes' => $notes,
+                    'created_by' => $createdBy?->id,
+                ]);
+            });
+        } catch (QueryException $e) {
+            // 23P01 = violación del exclusion constraint (traslape).
+            if (in_array($e->getCode(), ['23P01', '40001', '40P01'], true)) {
+                throw SlotUnavailableException::taken();
+            }
+
+            throw $e;
+        }
+
+        SendAppointmentMessage::dispatch($appointment->id, MessageTemplate::BookingConfirmation)->afterCommit();
+
+        return $appointment;
+    }
+
+    protected function pickStaff(Business $business, Service $service, CarbonInterface $start, bool $enforceRules): Staff
+    {
+        $local = $start->copy()->setTimezone($business->timezone);
+        $slots = $this->availability->slotsForDay($business, $service, null, $local, $enforceRules);
+
+        foreach ($slots as $slot) {
+            if ($slot['start']->equalTo($start)) {
+                return Staff::withoutGlobalScopes()->findOrFail($slot['staff_id']);
+            }
+        }
+
+        // Hora fuera de la cuadrícula (desde el panel): primer profesional libre.
+        foreach ($this->availability->candidateStaff($service) as $candidate) {
+            if ($this->availability->isAvailable($candidate, $service, $start, null, $enforceRules)) {
+                return $candidate;
+            }
+        }
+
+        throw SlotUnavailableException::noStaff();
+    }
+
+    protected function resolveCustomer(Business $business, array $data): Customer
+    {
+        $phone = Phone::normalize($data['phone'] ?? null)
+            ?? throw new \InvalidArgumentException('Teléfono inválido.');
+
+        $customer = Customer::withoutGlobalScopes()->firstOrNew([
+            'business_id' => $business->id,
+            'phone' => $phone,
+        ]);
+
+        $customer->name = $data['name'] ?? $customer->name;
+
+        if (! empty($data['email'])) {
+            $customer->email = $data['email'];
+        }
+
+        if (($data['whatsapp_consent'] ?? false) && $customer->whatsapp_consent_at === null) {
+            $customer->whatsapp_consent_at = now();
+        }
+
+        $customer->save();
+
+        return $customer;
+    }
+}
