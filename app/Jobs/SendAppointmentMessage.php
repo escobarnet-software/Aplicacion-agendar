@@ -81,7 +81,7 @@ class SendAppointmentMessage implements ShouldQueue
             }
 
             // El cupo se reserva una sola vez por mensaje (no en cada reintento).
-            if ($log->attempts === 0 && ! $limits->reserveMessage($business)) {
+            if ((int) $log->attempts === 0 && ! $limits->reserveMessage($business)) {
                 $log->update(['status' => MessageStatus::BlockedByLimit, 'error' => 'Se alcanzó el límite de mensajes del plan.']);
 
                 return;
