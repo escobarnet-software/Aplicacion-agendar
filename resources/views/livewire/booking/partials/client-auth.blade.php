@@ -13,7 +13,7 @@
                             @foreach ([
                                 ['name', 'Nombre completo (como en su DUI)', 'text', 'name', null],
                                 ['dui', 'DUI', 'text', 'off', '01234567-8'],
-                                ['phone', 'WhatsApp', 'tel', 'tel-national', '7000 0000'],
+                                ['phone', 'WhatsApp', 'tel', 'tel-national', '7000-0000'],
                                 ['email', 'Correo (opcional)', 'email', 'email', null],
                                 ['password', 'Contraseña', 'password', 'new-password', null],
                                 ['password_confirmation', 'Repita la contraseña', 'password', 'new-password', null],
@@ -21,9 +21,10 @@
                                 <div>
                                     <label for="{{ $f }}" class="mb-1.5 block text-sm font-medium">{{ $label }}</label>
                                     <input id="{{ $f }}" type="{{ $type }}" wire:model="{{ $f }}" autocomplete="{{ $auto }}" @if ($ph) placeholder="{{ $ph }}" @endif
-                                        @if ($f === 'dui' || $f === 'phone') inputmode="numeric" @endif
+                                        @if ($f === 'dui') inputmode="numeric" data-mask="dui" maxlength="10" @elseif ($f === 'phone') inputmode="numeric" data-mask="phone" maxlength="9" @endif
                                         class="field" @error($f) aria-invalid="true" aria-describedby="{{ $f }}-error" @enderror>
                                     @error($f)<p id="{{ $f }}-error" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
+                                    @if ($f === 'dui')<p class="mt-1.5 text-sm text-slate-600">El guion se pone solo. @if (config('saas.demo'))En esta demostración sirve cualquier DUI de 9 dígitos.@endif</p>@endif
                                     @if ($f === 'password')<p class="mt-1.5 text-sm text-slate-600">Mínimo 8 caracteres, con letras y números.</p>@endif
                                 </div>
                             @endforeach
@@ -34,7 +35,7 @@
                         <form wire:submit="loginClient" class="mt-4 grid gap-4" novalidate>
                             <div>
                                 <label for="loginEmail" class="mb-1.5 block text-sm font-medium">Teléfono o DUI</label>
-                                <input id="loginEmail" type="text" wire:model="loginEmail" autocomplete="username" inputmode="numeric" placeholder="7000-0000 o 01234567-8" class="field" @error('loginEmail') aria-invalid="true" aria-describedby="loginEmail-error" @enderror>
+                                <input id="loginEmail" type="text" wire:model="loginEmail" autocomplete="username" inputmode="numeric" data-mask="dui-or-phone" maxlength="10" placeholder="7000-0000 o 01234567-8" class="field" @error('loginEmail') aria-invalid="true" aria-describedby="loginEmail-error" @enderror>
                                 @error('loginEmail')<p id="loginEmail-error" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
                             </div>
                             <div>

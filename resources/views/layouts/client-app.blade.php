@@ -35,5 +35,6 @@
 <body class="min-h-svh bg-paper font-sans text-ink antialiased">
     {{ $slot }}
     @livewireScripts
+    <x-input-masks />
 </body>
 </html>

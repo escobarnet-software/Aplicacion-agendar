@@ -44,7 +44,7 @@ class ClientAccountResource extends Resource
             TextInput::make('email')->label('Correo (opcional)')->email()->nullable()->unique(ignoreRecord: true),
             TextInput::make('phone')->label('WhatsApp (para entrar)')->required()->rule(new SalvadoranPhone)
                 ->formatStateUsing(fn ($state) => Phone::display($state))->dehydrateStateUsing(fn ($state) => Phone::normalize($state)),
-            TextInput::make('dui')->label('DUI')->required()->rule(new ValidDui)->dehydrateStateUsing(fn ($state) => Dui::normalize($state)),
+            TextInput::make('dui')->label('DUI')->mask('99999999-9')->placeholder('01234567-8')->required()->rule(new ValidDui)->dehydrateStateUsing(fn ($state) => Dui::normalize($state)),
             TextInput::make('password')->label('Nueva contraseña')->password()->revealable()
                 ->dehydrated(fn ($state) => filled($state))->dehydrateStateUsing(fn ($state) => Hash::make($state)),
             Toggle::make('is_active')->label('Puede reservar')->helperText('Desactive la cuenta si alguien reserva sin presentarse una y otra vez.'),

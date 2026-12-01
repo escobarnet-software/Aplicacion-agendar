@@ -31,6 +31,12 @@ class Dui
             return false;
         }
 
+        // En la demostración nadie tiene a mano un DUI con dígito verificador correcto:
+        // se acepta cualquiera de 9 dígitos (en producción se revisa siempre).
+        if (config('saas.demo') && config('saas.demo_relaxed_dui', true)) {
+            return true;
+        }
+
         $sum = 0;
         for ($i = 0; $i < 8; $i++) {
             $sum += (int) $digits[$i] * (9 - $i);

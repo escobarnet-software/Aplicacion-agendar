@@ -6,6 +6,7 @@ use App\Livewire\Client\ClientProfile;
 use App\Models\Appointment;
 use App\Models\ClientAccount;
 use App\Models\Customer;
+use App\Support\Dui;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
@@ -101,4 +102,19 @@ it('se registra sin correo y no permite dos cuentas con el mismo teléfono', fun
         ->call('register')->assertHasNoErrors();
 
     expect(ClientAccount::where('phone', '+50375551234')->first()->email)->toBeNull();
+});
+
+it('en la demostración acepta cualquier DUI de 9 dígitos; en producción revisa el verificador', function () {
+    config(['saas.demo' => true]);
+    expect(Dui::isValid('12345678-9'))->toBeTrue()
+        ->and(Dui::normalize('123456789'))->toBe('12345678-9')
+        ->and(Dui::isValid('1234567'))->toBeFalse();
+
+    config(['saas.demo' => false]);
+    expect(Dui::isValid('12345678-9'))->toBeFalse();
+});
+
+it('las páginas de registro traen el formato automático del DUI y del teléfono', function () {
+    $this->get('/mi/registro')->assertOk()->assertSee('data-mask="dui"', false)->assertSee('data-mask="phone"', false);
+    $this->get('/mi/entrar')->assertOk()->assertSee('data-mask="dui-or-phone"', false);
 });
