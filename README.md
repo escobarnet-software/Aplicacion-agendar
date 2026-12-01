@@ -49,6 +49,28 @@ Los clientes reservan en línea las 24 horas y reciben recordatorios por WhatsAp
 
 Es una demo: el plan gratis se duerme tras 15 minutos sin uso (la primera visita tarda unos 50 segundos en despertar), la base de datos gratis vence a los 30 días y WhatsApp está en modo simulado (`WHATSAPP_FAKE=true`).
 
+## Rubros: citas, mesas, espacios, hospedaje y pedidos
+
+Al registrarse, el negocio elige su **tipo** (33 tipos agrupados). El tipo define el **modo de reserva**; el motor es el mismo (agenda sin choques), pero cambian los pasos, las palabras y lo que se pide.
+
+| Modo | Rubros | El cliente… | En el panel se llama |
+| --- | --- | --- | --- |
+| Citas | Clínicas, barberías, salones, spa, veterinarias, abogados, talleres, autolavados, tutorías, fotografía… | elige servicio, profesional y hora | Servicios / Profesionales |
+| Mesas | Restaurantes, cafeterías, bares | dice cuántas personas van y la hora; se aparta **la mesa más pequeña donde caben** | Tipos de reserva / Mesas |
+| Espacios | Canchas, salones de eventos, coworking, estudios | elige tarifa (1 h, 2 h…), espacio y hora | Tarifas / Espacios |
+| Hospedaje | Hoteles, hostales, cabañas | elige fechas de entrada y salida y huéspedes; ve habitaciones libres y el total por noches | Tipos de habitación / Habitaciones |
+| Pedidos | Comida para llevar, panaderías (y restaurantes que lo activen) | arma su pedido del menú y elige la hora para recoger (con cupo cada 15 min) | Menú / Pedidos |
+
+El asistente de configuración inicial crea todo con ejemplos del rubro (mesas de 2, 4 y 6; habitaciones por tipo; tarifas; menú).
+
+### Anticipos (pago antes de la reserva)
+
+La plataforma **no cobra ni toca el dinero**: el negocio pega **su propio** enlace de pago (Wompi, N1co, su banco) o sus datos de transferencia. El cliente paga, escribe el número de comprobante y el negocio marca «Anticipo recibido» y confirma. Se activa por plan (`allows_deposits`) o el administrador lo habilita por negocio (`deposits_enabled`). Porcentaje en Configuración → Anticipos, o monto fijo por servicio.
+
+### Planes por rubro
+
+Cada plan tiene `modes` (rubros para los que se vende; vacío = todos), `allows_deposits` y `allows_orders`. La página de precios los muestra en pestañas por rubro y la prueba gratis arranca con el primer plan del rubro del negocio.
+
 ## Flujo de una cita y reglas contra reservas a lo loco
 
 1. **El cliente pide** la cita en la app (`/mi`) o en la página del negocio → queda **«Esperando confirmación»** (en el panel: *Por confirmar*). Recibe por WhatsApp «Solicitud recibida».

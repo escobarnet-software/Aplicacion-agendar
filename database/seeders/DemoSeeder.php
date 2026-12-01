@@ -2,11 +2,15 @@
 
 namespace Database\Seeders;
 
+use App\Actions\BookAppointment;
+use App\Actions\BookStay;
+use App\Actions\PlaceOrder;
 use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
 use App\Enums\BusinessType;
 use App\Enums\MessageStatus;
 use App\Enums\MessageTemplate;
+use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\TimeOffReason;
 use App\Enums\UserRole;
@@ -17,6 +21,7 @@ use App\Models\Customer;
 use App\Models\MessageLog;
 use App\Models\MessageUsage;
 use App\Models\Plan;
+use App\Models\Product;
 use App\Models\Service;
 use App\Models\Staff;
 use App\Models\TimeOff;
@@ -59,6 +64,10 @@ class DemoSeeder extends Seeder
         DB::transaction(function () {
             $this->dentalClinic();
             $this->barbershop();
+            $this->restaurant();
+            $this->hostel();
+            $this->courts();
+            $this->pupuseria();
             $this->demoClient();
         });
     }
@@ -197,6 +206,177 @@ class DemoSeeder extends Seeder
         $customers = $this->customers($business, 45);
 
         $this->appointments($business, $staff, $services, $customers, daysBack: 5, daysAhead: 7, fill: 0.5, remindersSince: 0);
+    }
+
+    // ---- Otros rubros: restaurante, hostal, canchas y pupusería ----
+
+    protected function verticalBusiness(string $slug, array $attrs, string $plan, string $owner, string $email): ?Business
+    {
+        $business = Business::updateOrCreate(['slug' => $slug], $attrs + [
+            'timezone' => self::TZ,
+            'plan_id' => Plan::where('slug', $plan)->value('id'),
+            'trial_ends_at' => now()->addDays(12),
+            'onboarded_at' => now()->subDays(2),
+        ]);
+
+        if (Staff::withoutGlobalScopes()->where('business_id', $business->id)->exists() || Product::withoutGlobalScopes()->where('business_id', $business->id)->exists()) {
+            return null; // ya estaba sembrado
+        }
+
+        $this->user($business, $owner, $email, UserRole::Owner);
+
+        return $business;
+    }
+
+    /** @param  array<int, array{0:string,1:?int}>  $resources */
+    protected function resources(Business $business, array $resources, array $serviceIds, array $days, string $from, string $to): array
+    {
+        $colors = ['#0E7490', '#7C3AED', '#DB2777', '#EA580C', '#16A34A', '#2563EB'];
+
+        return collect($resources)->map(function ($r, $i) use ($business, $serviceIds, $days, $from, $to, $colors) {
+            $staff = Staff::create(['business_id' => $business->id, 'name' => $r[0], 'capacity' => $r[1], 'color' => $colors[$i % 6], 'sort_order' => $i, 'schedule_mode' => Staff::MODE_CUSTOM]);
+            $staff->services()->sync($serviceIds);
+            foreach ($days as $d) {
+                WorkingHour::create(['business_id' => $business->id, 'staff_id' => $staff->id, 'day_of_week' => $d, 'starts_at' => $from, 'ends_at' => $to]);
+            }
+
+            return $staff;
+        })->all();
+    }
+
+    protected function restaurant(): void
+    {
+        $b = $this->verticalBusiness('la-terraza', [
+            'name' => 'Restaurante La Terraza', 'type' => BusinessType::Restaurant, 'brand_color' => '#9A3412',
+            'phone' => '+50322608811', 'address' => 'Paseo General Escalón #4512', 'municipality' => 'San Salvador Centro', 'department' => 'San Salvador',
+            'settings' => ['min_notice_minutes' => 60, 'slot_interval' => 30, 'max_party_size' => 12, 'orders_enabled' => true,
+                'orders_open' => '11:00', 'orders_close' => '21:00', 'orders_prep_minutes' => 30, 'orders_per_slot' => 4,
+                'booking_message' => 'Para grupos de más de 12 personas, escríbanos por WhatsApp.'],
+        ], 'restaurante', 'Gabriela Sosa', 'gabriela@laterraza.test');
+
+        if (! $b) {
+            return;
+        }
+
+        $svc = Service::create(['business_id' => $b->id, 'name' => 'Reserva de mesa', 'duration_minutes' => 90, 'buffer_minutes' => 15, 'price' => 0]);
+        $tables = [];
+        foreach ([[2, 4], [4, 6], [6, 2], [10, 1]] as [$seats, $qty]) {
+            for ($i = 0; $i < $qty; $i++) {
+                $tables[] = ['Mesa '.(count($tables) + 1).($seats >= 6 ? ' (terraza)' : ''), $seats];
+            }
+        }
+        $staff = $this->resources($b, $tables, [$svc->id], [0, 2, 3, 4, 5, 6], '12:00', '22:00');
+
+        foreach ([['Lomo en salsa de chimichurri', 'Platos fuertes', 14.5], ['Pollo encebollado', 'Platos fuertes', 9.75], ['Mariscada', 'Platos fuertes', 16],
+            ['Ensalada César', 'Entradas', 6.5], ['Yuca frita con chicharrón', 'Entradas', 5.25], ['Limonada con hierbabuena', 'Bebidas', 2.5], ['Café de altura', 'Bebidas', 1.75]] as $i => [$n, $c, $p]) {
+            Product::create(['business_id' => $b->id, 'name' => $n, 'category' => $c, 'price' => $p, 'sort_order' => $i]);
+        }
+
+        $customers = $this->customers($b, 20);
+        $this->seedBookings($b, $svc, $customers, fn ($k) => [[2, 4, 3, 6, 8][$k % 5]]);
+    }
+
+    protected function hostel(): void
+    {
+        $b = $this->verticalBusiness('brisas-del-mar', [
+            'name' => 'Hostal Brisas del Mar', 'type' => BusinessType::Hostel, 'brand_color' => '#0369A1',
+            'phone' => '+50324891133', 'address' => 'Playa El Tunco, calle principal', 'municipality' => 'La Libertad Sur (Tamanique)', 'department' => 'La Libertad',
+            'settings' => ['checkin_time' => '14:00', 'checkout_time' => '11:00', 'max_nights' => 14],
+        ], 'hospedaje', 'Roberto Alas', 'roberto@brisasdelmar.test');
+
+        if (! $b) {
+            return;
+        }
+
+        $double = Service::create(['business_id' => $b->id, 'name' => 'Habitación doble con vista al mar', 'description' => 'Cama queen, aire acondicionado y balcón.', 'price' => 55]);
+        $family = Service::create(['business_id' => $b->id, 'name' => 'Habitación familiar', 'description' => 'Dos camas dobles, hasta 4 personas.', 'price' => 85, 'sort_order' => 1]);
+        $dorm = Service::create(['business_id' => $b->id, 'name' => 'Cama en dormitorio compartido', 'price' => 15, 'sort_order' => 2]);
+        $this->resources($b, [['Doble 1', 2], ['Doble 2', 2], ['Doble 3', 2]], [$double->id], [], '00:00', '00:00');
+        $this->resources($b, [['Familiar 1', 4], ['Familiar 2', 4]], [$family->id], [], '00:00', '00:00');
+        $this->resources($b, [['Dormitorio cama 1', 1], ['Dormitorio cama 2', 1], ['Dormitorio cama 3', 1], ['Dormitorio cama 4', 1]], [$dorm->id], [], '00:00', '00:00');
+
+        $customers = $this->customers($b, 10);
+        $book = app(BookStay::class);
+        $today = now(self::TZ)->toImmutable();
+        foreach ([[1, 3, $double, 2], [2, 5, $family, 4], [3, 4, $double, 2], [5, 7, $dorm, 1], [6, 9, $double, 2]] as $k => [$in, $out, $type, $g]) {
+            try {
+                $book->handle($b, $type, $today->addDays($in)->toDateString(), $today->addDays($out)->toDateString(), $g, $customers[$k],
+                    $k % 2 ? AppointmentSource::PublicPage : AppointmentSource::Panel);
+            } catch (\Throwable) {
+            }
+        }
+    }
+
+    protected function courts(): void
+    {
+        $b = $this->verticalBusiness('canchas-el-golazo', [
+            'name' => 'Canchas El Golazo', 'type' => BusinessType::SportsCourt, 'brand_color' => '#15803D',
+            'phone' => '+50378120044', 'address' => 'Carretera al Puerto de La Libertad km 10', 'municipality' => 'Santa Tecla', 'department' => 'La Libertad',
+            'settings' => ['min_notice_minutes' => 60, 'slot_interval' => 60],
+        ], 'espacios', 'Mario Henríquez', 'mario@elgolazo.test');
+
+        if (! $b) {
+            return;
+        }
+
+        $one = Service::create(['business_id' => $b->id, 'name' => '1 hora', 'duration_minutes' => 60, 'price' => 25]);
+        $two = Service::create(['business_id' => $b->id, 'name' => '2 horas', 'duration_minutes' => 120, 'price' => 45, 'sort_order' => 1]);
+        $this->resources($b, [['Cancha 1 (fútbol 5)', 10], ['Cancha 2 (fútbol 5)', 10], ['Cancha 3 (fútbol 7)', 14]], [$one->id, $two->id], [0, 1, 2, 3, 4, 5, 6], '07:00', '23:00');
+
+        $customers = $this->customers($b, 12);
+        $this->seedBookings($b, $one, $customers, fn () => [null], ['18:00', '19:00', '20:00', '21:00']);
+    }
+
+    protected function pupuseria(): void
+    {
+        $b = $this->verticalBusiness('pupuseria-la-esquina', [
+            'name' => 'Pupusería La Esquina', 'type' => BusinessType::TakeAway, 'brand_color' => '#B91C1C',
+            'phone' => '+50371559020', 'address' => 'Colonia Miramonte, frente al parque', 'municipality' => 'San Salvador Centro', 'department' => 'San Salvador',
+            'settings' => ['orders_open' => '16:00', 'orders_close' => '21:30', 'orders_days' => [0, 1, 2, 3, 4, 5, 6], 'orders_prep_minutes' => 20, 'orders_per_slot' => 5],
+        ], 'pedidos', 'Doña Marta Rivas', 'marta@laesquina.test');
+
+        if (! $b) {
+            return;
+        }
+
+        $products = collect([['Pupusa revuelta', 'Pupusas', 0.75], ['Pupusa de queso', 'Pupusas', 0.75], ['Pupusa de queso con loroco', 'Pupusas', 0.85],
+            ['Pupusa de frijol con queso', 'Pupusas', 0.75], ['Pupusa de chicharrón', 'Pupusas', 0.85], ['Pupusa de arroz (revuelta)', 'Pupusas de arroz', 0.85],
+            ['Horchata', 'Bebidas', 1.25], ['Chocolate caliente', 'Bebidas', 1.25], ['Curtido extra', 'Extras', 0.50]])
+            ->map(fn ($p, $i) => Product::create(['business_id' => $b->id, 'name' => $p[0], 'category' => $p[1], 'price' => $p[2], 'sort_order' => $i]));
+
+        $customers = $this->customers($b, 10);
+        $place = app(PlaceOrder::class);
+        $today = now(self::TZ)->toImmutable();
+        foreach ([1, 1, 2, 3] as $k => $days) {
+            try {
+                $order = $place->handle($b, $customers[$k], [$products[0]->id => 4 + $k, $products[6]->id => 2], $today->addDays($days)->setTime(18, 0)->addMinutes(15 * $k), null, byBusiness: $k % 2 === 1);
+                if ($k === 3) {
+                    PlaceOrder::transition($order, OrderStatus::Ready);
+                }
+            } catch (\Throwable) {
+            }
+        }
+    }
+
+    /** Reservas de los próximos días (la mitad por confirmar). */
+    protected function seedBookings(Business $business, Service $service, array $customers, callable $party, array $times = ['13:00', '19:00', '20:00']): void
+    {
+        $book = app(BookAppointment::class);
+        $today = now(self::TZ)->toImmutable();
+        $k = 0;
+        foreach ([1, 2, 3, 5] as $d) {
+            foreach ($times as $t) {
+                if ($k >= count($customers)) {
+                    return;
+                }
+                try {
+                    $book->handle($business, $service, null, CarbonImmutable::parse($today->addDays($d)->toDateString().' '.$t, self::TZ), [],
+                        $k % 2 ? AppointmentSource::PublicPage : AppointmentSource::Panel, null, null, $customers[$k], false, $party($k)[0], []);
+                } catch (\Throwable) {
+                }
+                $k++;
+            }
+        }
     }
 
     // ------------------------------------------------------------------

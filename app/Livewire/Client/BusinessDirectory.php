@@ -23,8 +23,12 @@ class BusinessDirectory extends Component
         $businesses = Business::query()
             ->whereNull('suspended_at')
             ->whereNotNull('onboarded_at')
-            ->whereHas('services', fn ($q) => $q->withoutGlobalScopes()->where('is_active', true))
-            ->when($this->type, fn ($q) => $q->where('type', $this->type))
+            ->where(fn ($q) => $q->whereHas('services', fn ($s) => $s->withoutGlobalScopes()->where('is_active', true))
+                ->orWhereHas('products', fn ($p) => $p->withoutGlobalScopes()->where('is_active', true)))
+            // Filtro por categoría (Comida, Hospedaje…) o por un tipo exacto.
+            ->when($this->type, fn ($q) => $q->whereIn('type', collect(BusinessType::cases())
+                ->filter(fn (BusinessType $t) => $t->category() === $this->type || $t->value === $this->type)
+                ->map(fn (BusinessType $t) => $t->value)->all()))
             ->when(trim($this->search) !== '', function ($q) {
                 $term = '%'.trim($this->search).'%';
                 $q->where(fn ($w) => $w->where('name', 'ilike', $term)->orWhere('municipality', 'ilike', $term)->orWhere('department', 'ilike', $term));
@@ -37,7 +41,7 @@ class BusinessDirectory extends Component
 
         return view('livewire.client.directory', [
             'businesses' => $businesses,
-            'types' => BusinessType::cases(),
+            'types' => collect(BusinessType::cases())->map->category()->unique()->values()->all(),
         ])->title('Reservar');
     }
 }

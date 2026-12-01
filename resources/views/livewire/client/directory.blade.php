@@ -10,7 +10,7 @@
             <div class="flex gap-2 pb-1">
                 <button type="button" wire:click="$set('type', '')" @class(['press h-9 shrink-0 rounded-full px-4 text-sm font-medium', 'bg-ink text-white' => $type === '', 'bg-slate-100 text-slate-700' => $type !== ''])>Todos</button>
                 @foreach ($types as $t)
-                    <button type="button" wire:click="$set('type', '{{ $t->value }}')" @class(['press h-9 shrink-0 rounded-full px-4 text-sm font-medium', 'bg-ink text-white' => $type === $t->value, 'bg-slate-100 text-slate-700' => $type !== $t->value])>{{ $t->getLabel() }}</button>
+                    <button type="button" wire:click="$set('type', '{{ $t }}')" @class(['press h-9 shrink-0 rounded-full px-4 text-sm font-medium', 'bg-ink text-white' => $type === $t, 'bg-slate-100 text-slate-700' => $type !== $t])>{{ $t }}</button>
                 @endforeach
             </div>
         </div>

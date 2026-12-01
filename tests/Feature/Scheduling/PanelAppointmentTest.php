@@ -5,12 +5,16 @@ use App\Enums\BusinessType;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Filament\App\Pages\BusinessSettings;
+use App\Filament\App\Pages\Onboarding;
 use App\Filament\App\Resources\Appointments\Pages\CreateAppointment;
 use App\Filament\App\Resources\Orders\Pages\CreateOrder;
 use App\Models\Appointment;
+use App\Models\Business;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Service;
+use App\Models\Staff;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -166,3 +170,66 @@ it('sin permiso de anticipos no se cobra aunque esté configurado', function () 
     expect($b->fresh()->depositFor(40))->toBe(20.0)
         ->and($b->fresh()->depositFor(40, 5.0))->toBe(5.0);
 });
+
+// ---- Configuración inicial por rubro ----
+
+function onboard($test, BusinessType $type): Business
+{
+    $b = business(['type' => $type, 'onboarded_at' => null, 'plan_id' => plan(['max_staff' => 30])->id]);
+    $test->business = $b;
+    asTenant($b);
+    inPanel($test, user($b));
+
+    Livewire::test(Onboarding::class)->call('finish')->assertHasNoErrors();
+
+    return $b->fresh();
+}
+
+it('un restaurante queda listo con mesas de 2, 4 y 6 y su horario', function () {
+    $b = onboard($this, BusinessType::Restaurant);
+    $tables = Staff::withoutGlobalScopes()->where('business_id', $b->id)->get();
+
+    expect($tables)->toHaveCount(12)
+        ->and($tables->pluck('capacity')->unique()->sort()->values()->all())->toBe([2, 4, 6])
+        ->and(Service::withoutGlobalScopes()->where('business_id', $b->id)->sole()->duration_minutes)->toBe(90)
+        ->and($b->onboarded_at)->not->toBeNull();
+});
+
+it('un hotel queda listo con sus habitaciones por tipo', function () {
+    $b = onboard($this, BusinessType::Hotel);
+    $types = Service::withoutGlobalScopes()->where('business_id', $b->id)->withCount('staff')->get();
+
+    expect($types->pluck('staff_count', 'name')->all())->toBe(['Habitación doble' => 6, 'Habitación familiar' => 2])
+        ->and($types->first()->price_unit)->toBe('noche');
+});
+
+it('una pupusería queda lista con su menú y horario de pedidos', function () {
+    $b = onboard($this, BusinessType::TakeAway);
+
+    expect(Product::withoutGlobalScopes()->where('business_id', $b->id)->count())->toBe(3)
+        ->and($b->setting('orders_open'))->toBe('08:00')
+        ->and($b->setting('orders_days'))->toContain(0);
+});
+
+it('canchas: espacios con todas sus tarifas', function () {
+    $b = onboard($this, BusinessType::SportsCourt);
+    $c = Staff::withoutGlobalScopes()->where('business_id', $b->id)->withCount('services')->get();
+
+    expect($c)->toHaveCount(2)->and($c->first()->services_count)->toBe(2);
+});
+
+it('el panel de cada rubro abre todas sus secciones', function (BusinessType $type, array $pages) {
+    $b = business(['type' => $type, 'plan_id' => plan(['allows_orders' => true])->id, 'settings' => ['orders_enabled' => true]]);
+    $t = staffMember($b, [['08:00', '20:00']], [1, 2, 3, 4, 5], ['capacity' => 4]);
+    service($b, 60, 0, [$t]);
+    $this->actingAs(user($b));
+
+    foreach ($pages as $page) {
+        $this->get('/app/'.$b->slug.($page ? '/'.$page : ''))->assertOk();
+    }
+})->with([
+    'restaurante' => [BusinessType::Restaurant, ['', 'agenda', 'citas', 'citas/nueva', 'profesionales', 'servicios', 'pedidos', 'menu', 'clientes']],
+    'hotel' => [BusinessType::Hotel, ['', 'agenda', 'citas', 'citas/nueva', 'profesionales', 'servicios', 'clientes']],
+    'canchas' => [BusinessType::SportsCourt, ['', 'agenda', 'citas', 'citas/nueva', 'profesionales', 'servicios']],
+    'pupusería' => [BusinessType::TakeAway, ['', 'pedidos', 'pedidos/nuevo', 'menu', 'clientes']],
+]);

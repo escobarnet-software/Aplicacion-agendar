@@ -52,7 +52,8 @@
 
             @if ($step === 'dates')
                 <h2 class="enter text-xl font-semibold">¿Cuándo llega y cuándo se va?</h2>
-                <p class="enter text-sm text-slate-600">Entrada desde las {{ $business->setting('checkin_time') }} · salida hasta las {{ $business->setting('checkout_time') }}.</p>
+                @php($h12 = fn ($t) => \Carbon\CarbonImmutable::createFromFormat('H:i', substr($t, 0, 5))->format('g:i').' '.((int) substr($t, 0, 2) < 12 ? 'a. m.' : 'p. m.'))
+                <p class="enter text-sm text-slate-600">Entrada desde las {{ $h12($business->setting('checkin_time')) }} · salida hasta las {{ $h12($business->setting('checkout_time')) }}.</p>
                 <form wire:submit="search" class="enter mt-4 grid gap-4 rounded-2xl bg-white p-4 ring-1 ring-black/5">
                     <div class="grid grid-cols-2 gap-3">
                         <div>

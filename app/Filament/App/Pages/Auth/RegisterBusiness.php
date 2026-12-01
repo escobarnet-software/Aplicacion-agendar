@@ -48,14 +48,19 @@ class RegisterBusiness extends Register
                 ->schema([
                     TextInput::make('business_name')
                         ->label('Nombre del negocio')
-                        ->placeholder('Clínica Dental Sonrisa')
+                        ->placeholder('Restaurante La Terraza')
                         ->required()
                         ->maxLength(120)
                         ->autofocus(),
                     Select::make('business_type')
                         ->label('Tipo de negocio')
-                        ->options(BusinessType::class)
+                        ->options(BusinessType::groupedOptions())
+                        ->searchable()
                         ->required()
+                        ->live()
+                        ->helperText(fn ($get) => ($t = BusinessType::tryFrom((string) $get('business_type')))
+                            ? $t->mode()->getLabel().': '.$t->mode()->getDescription()
+                            : 'Clínicas, restaurantes, hoteles, canchas, comida para llevar y más.')
                         ->native(false),
                     TextInput::make('phone')
                         ->label('WhatsApp del negocio')

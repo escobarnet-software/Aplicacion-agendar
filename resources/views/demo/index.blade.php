@@ -104,11 +104,34 @@
         </ol>
     </section>
 
+    {{-- Otros rubros --}}
+    <section class="mt-8 rounded-3xl bg-white p-6 ring-1 ring-black/5 sm:p-8">
+        <h2 class="text-2xl font-semibold tracking-tight">No solo clínicas: pruebe otros rubros</h2>
+        <p class="mt-1 text-[15px] text-slate-700">Cada tipo de negocio reserva distinto. Abra la página pública (como cliente) y luego entre como dueño para confirmar.</p>
+        <div class="mt-6 grid gap-4 sm:grid-cols-2">
+            @foreach ([
+                ['Restaurante La Terraza', 'Reservar mesa: ¿cuántas personas? → día y hora. Se aparta la mesa más pequeña donde caben. También «Pedir para llevar».', 'la-terraza', 'restaurante', 'Entrar como dueña del restaurante'],
+                ['Hostal Brisas del Mar', 'Hospedaje: fecha de entrada y salida, huéspedes → habitaciones libres con el total por noches.', 'brisas-del-mar', 'hostal', 'Entrar como dueño del hostal'],
+                ['Canchas El Golazo', 'Alquiler por horas: tarifa (1 o 2 horas) → cancha → hora. Nunca se cruzan dos equipos.', 'canchas-el-golazo', 'canchas', 'Entrar como dueño de las canchas'],
+                ['Pupusería La Esquina', 'Pedidos para recoger: menú con carrito → hora para recoger. El negocio confirma y avisa «su pedido está listo».', 'pupuseria-la-esquina', 'pupuseria', 'Entrar como dueña de la pupusería'],
+            ] as [$name, $desc, $slug, $role, $label])
+                <div class="rounded-2xl p-5 ring-1 ring-slate-200">
+                    <p class="font-semibold">{{ $name }}</p>
+                    <p class="mt-1 text-sm text-slate-700">{{ $desc }}</p>
+                    <div class="mt-4 grid gap-2">
+                        <a href="{{ route('booking.show', $slug) }}" class="{{ $btn }} w-full bg-blue-700 text-white">Ver como cliente</a>
+                        {!! $quick($role, $label, 'secondary') !!}
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </section>
+
     {{-- Empezar de cero --}}
     <section class="mt-8 grid gap-4 sm:grid-cols-2">
         <div class="rounded-3xl bg-white p-6 ring-1 ring-black/5">
             <h2 class="text-xl font-semibold">Crear un negocio nuevo</h2>
-            <p class="mt-1 text-[15px] text-slate-700">Como lo haría un cliente suyo: registro con 14 días gratis → asistente de 4 pasos (datos, servicios, equipo y horario, WhatsApp) → su enlace de reservas y su código QR.</p>
+            <p class="mt-1 text-[15px] text-slate-700">Como lo haría un cliente suyo: registro con 14 días gratis → elige el tipo de negocio → el asistente pide lo que corresponde (servicios, mesas, habitaciones, canchas o menú) → su enlace de reservas y su código QR.</p>
             <a href="{{ url('/app/register') }}" class="{{ $btn }} mt-4 w-full bg-ink text-white">Crear mi negocio</a>
         </div>
         <div class="rounded-3xl bg-white p-6 ring-1 ring-black/5">
@@ -132,6 +155,10 @@
                     <tr><td class="py-2.5 pr-4">Recepcionista</td><td class="py-2.5 pr-4">recepcion@sonrisaplena.test</td><td class="py-2.5">/app</td></tr>
                     <tr><td class="py-2.5 pr-4">Profesional</td><td class="py-2.5 pr-4">jhernandez@sonrisaplena.test</td><td class="py-2.5">/app</td></tr>
                     <tr><td class="py-2.5 pr-4">Dueño, barbería (en prueba)</td><td class="py-2.5 pr-4">kevin@elcortefino.test</td><td class="py-2.5">/app</td></tr>
+                    <tr><td class="py-2.5 pr-4">Restaurante La Terraza</td><td class="py-2.5 pr-4">gabriela@laterraza.test</td><td class="py-2.5">/app</td></tr>
+                    <tr><td class="py-2.5 pr-4">Hostal Brisas del Mar</td><td class="py-2.5 pr-4">roberto@brisasdelmar.test</td><td class="py-2.5">/app</td></tr>
+                    <tr><td class="py-2.5 pr-4">Canchas El Golazo</td><td class="py-2.5 pr-4">mario@elgolazo.test</td><td class="py-2.5">/app</td></tr>
+                    <tr><td class="py-2.5 pr-4">Pupusería La Esquina</td><td class="py-2.5 pr-4">marta@laesquina.test</td><td class="py-2.5">/app</td></tr>
                     <tr><td class="py-2.5 pr-4">Escobar Net</td><td class="py-2.5 pr-4">admin@escobarnet.test</td><td class="py-2.5">/admin</td></tr>
                 </tbody>
             </table>

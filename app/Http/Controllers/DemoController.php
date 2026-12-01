@@ -20,6 +20,10 @@ class DemoController extends Controller
         'recepcion' => ['web', 'recepcion@sonrisaplena.test', '/app'],
         'doctor' => ['web', 'jhernandez@sonrisaplena.test', '/app'],
         'barberia' => ['web', 'kevin@elcortefino.test', '/app'],
+        'restaurante' => ['web', 'gabriela@laterraza.test', '/app'],
+        'hostal' => ['web', 'roberto@brisasdelmar.test', '/app'],
+        'canchas' => ['web', 'mario@elgolazo.test', '/app'],
+        'pupuseria' => ['web', 'marta@laesquina.test', '/app'],
         'admin' => ['web', 'admin@escobarnet.test', '/admin'],
     ];
 

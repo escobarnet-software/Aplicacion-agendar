@@ -270,9 +270,9 @@
 
     <p class="mt-8 text-center text-sm">
         @if ($this->client)
-            <a href="{{ route('client.appointments') }}" class="font-medium underline underline-offset-2">Mis citas</a>
+            <a href="{{ route('client.appointments') }}" class="font-medium underline underline-offset-2">Mis reservas</a>
         @else
-            <a href="{{ route('client.login') }}" class="font-medium underline underline-offset-2">Ver mis citas</a>
+            <a href="{{ route('client.login') }}" class="font-medium underline underline-offset-2">Ver mis reservas</a>
         @endif
     </p>
     <footer class="mt-4 text-center text-[13px] text-slate-600">
