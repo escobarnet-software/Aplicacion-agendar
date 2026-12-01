@@ -6,6 +6,7 @@ use App\Actions\BookAppointment;
 use App\Actions\LoginClientAccount;
 use App\Actions\RegisterClientAccount;
 use App\Enums\AppointmentSource;
+use App\Enums\BookingMode;
 use App\Exceptions\BusinessReadOnlyException;
 use App\Exceptions\SlotUnavailableException;
 use App\Models\Appointment;
@@ -39,6 +40,12 @@ class BookingPage extends Component
     public string $step = 'service';
 
     public ?int $serviceId = null;
+
+    /** Mesas: cuántas personas van. */
+    public ?int $partySize = null;
+
+    /** Mesas: ocasión (cumpleaños, aniversario…), opcional. */
+    public string $occasion = '';
 
     /** id del profesional o "any" */
     public ?string $staffChoice = null;
@@ -89,6 +96,14 @@ class BookingPage extends Component
             session(['from_client_app' => true]);
         }
         $this->boot();
+
+        // Hospedaje y pedidos tienen su propia página.
+        match ($business->mode()) {
+            BookingMode::Stays => $this->redirectRoute('booking.stay', $business->slug),
+            BookingMode::Orders => $this->redirectRoute('booking.order', $business->slug),
+            BookingMode::Tables => $this->step = 'party',
+            default => null,
+        };
     }
 
     public function boot(): void
@@ -96,6 +111,32 @@ class BookingPage extends Component
         if (isset($this->businessId)) {
             app(CurrentBusiness::class)->set($this->business);
         }
+    }
+
+    public function mode(): BookingMode
+    {
+        return $this->business->mode();
+    }
+
+    /** Mesas: el cliente dice cuántas personas van. */
+    public function selectParty(int $people): void
+    {
+        $max = (int) $this->business->setting('max_party_size', 10);
+
+        if ($people < 1 || $people > $max) {
+            return;
+        }
+
+        $this->partySize = $people;
+        unset($this->staffOptions, $this->days, $this->timeSlots);
+
+        if ($this->services->count() === 1) {
+            $this->selectService($this->services->first()->id);
+
+            return;
+        }
+
+        $this->step = 'service';
     }
 
     #[Computed(persist: false)]
@@ -131,7 +172,7 @@ class BookingPage extends Component
     public function staffOptions(): Collection
     {
         return $this->service
-            ? app(AvailabilityService::class)->candidateStaff($this->service)
+            ? app(AvailabilityService::class)->candidateStaff($this->service, null, $this->partySize)
             : collect();
     }
 
@@ -155,7 +196,7 @@ class BookingPage extends Component
         $horizon = min(21, (int) $this->business->setting('max_days_ahead', 60) + 1);
 
         return app(AvailabilityService::class)->availableDays(
-            $this->business, $this->service, $this->staff, now($tz), $horizon,
+            $this->business, $this->service, $this->staff, now($tz), $horizon, $this->partySize,
         );
     }
 
@@ -166,7 +207,7 @@ class BookingPage extends Component
             return [];
         }
 
-        return app(AvailabilityService::class)->slotsForDay($this->business, $this->service, $this->staff, $this->date);
+        return app(AvailabilityService::class)->slotsForDay($this->business, $this->service, $this->staff, $this->date, true, $this->partySize);
     }
 
     // ---- Pasos ----
@@ -180,6 +221,14 @@ class BookingPage extends Component
         $this->serviceId = $id;
         $this->reset('staffChoice', 'date', 'chosenSlot');
         unset($this->service, $this->staffOptions, $this->days, $this->timeSlots);
+
+        // Mesas: el cliente no elige mesa; se asigna la más pequeña donde caben.
+        if ($this->mode() === BookingMode::Tables) {
+            $this->staffChoice = 'any';
+            $this->goToTime();
+
+            return;
+        }
 
         // Si solo un profesional da el servicio, se salta ese paso.
         if ($this->staffOptions->count() === 1) {
@@ -259,11 +308,14 @@ class BookingPage extends Component
 
     public function back(): void
     {
+        $tables = $this->mode() === BookingMode::Tables;
+
         $this->step = match ($this->step) {
             'details' => 'time',
-            'time' => $this->staffOptions->count() > 1 ? 'staff' : 'service',
+            'time' => $tables ? ($this->services->count() > 1 ? 'service' : 'party') : ($this->staffOptions->count() > 1 ? 'staff' : 'service'),
             'staff' => 'service',
-            default => 'service',
+            'service' => $tables ? 'party' : 'service',
+            default => $tables ? 'party' : 'service',
         };
     }
 
@@ -338,7 +390,7 @@ class BookingPage extends Component
             return;
         }
 
-        $this->validate(['notes' => ['nullable', 'string', 'max:300']]);
+        $this->validate(['notes' => ['nullable', 'string', 'max:300'], 'occasion' => ['nullable', 'in:Cumpleaños,Aniversario,Negocios,Cita romántica,Otra']]);
 
         if (! $this->chosenSlot || ! $this->service) {
             $this->step = 'time';
@@ -374,6 +426,8 @@ class BookingPage extends Component
                 source: AppointmentSource::PublicPage,
                 notes: $this->notes ?: null,
                 customer: $customer,
+                partySize: $this->partySize,
+                details: array_filter(['occasion' => $this->occasion ?: null]),
             );
         } catch (SlotUnavailableException $e) {
             $this->chosenSlot = null;

@@ -42,6 +42,8 @@ class BookAppointment
         ?User $createdBy = null,
         ?Customer $customer = null,
         bool $outsideHours = false,
+        ?int $partySize = null,
+        array $details = [],
     ): Appointment {
         if (! $business->isWritable()) {
             throw new BusinessReadOnlyException;
@@ -52,11 +54,15 @@ class BookAppointment
         $byBusiness = $source !== AppointmentSource::PublicPage;
 
         if ($staff === null) {
-            $staff = $this->pickStaff($business, $service, $start, $enforceRules);
+            $staff = $this->pickStaff($business, $service, $start, $enforceRules, $partySize);
+        }
+
+        if ($partySize !== null && $staff->capacity !== null && $staff->capacity < $partySize) {
+            throw new SlotUnavailableException("En {$staff->name} caben {$staff->capacity} personas. Elija otra opción.");
         }
 
         try {
-            $appointment = DB::transaction(function () use ($business, $service, $staff, $start, $customerData, $source, $notes, $createdBy, $customer, $enforceRules, $byBusiness, $outsideHours) {
+            $appointment = DB::transaction(function () use ($business, $service, $staff, $start, $customerData, $source, $notes, $createdBy, $customer, $enforceRules, $byBusiness, $outsideHours, $partySize, $details) {
                 // Bloqueo de la fila del profesional: serializa reservas concurrentes.
                 Staff::withoutGlobalScopes()->whereKey($staff->id)->lockForUpdate()->first();
 
@@ -88,6 +94,8 @@ class BookAppointment
                     'price' => $service->priceFor($staff),
                     'notes' => $notes,
                     'created_by' => $createdBy?->id,
+                    'party_size' => $partySize,
+                    'details' => $details ?: null,
                 ]);
             });
         } catch (QueryException $e) {
@@ -124,10 +132,10 @@ class BookAppointment
         }
     }
 
-    protected function pickStaff(Business $business, Service $service, CarbonInterface $start, bool $enforceRules): Staff
+    protected function pickStaff(Business $business, Service $service, CarbonInterface $start, bool $enforceRules, ?int $partySize = null): Staff
     {
         $local = $start->copy()->setTimezone($business->timezone);
-        $slots = $this->availability->slotsForDay($business, $service, null, $local, $enforceRules);
+        $slots = $this->availability->slotsForDay($business, $service, null, $local, $enforceRules, $partySize);
 
         foreach ($slots as $slot) {
             if ($slot['start']->equalTo($start)) {
@@ -136,7 +144,7 @@ class BookAppointment
         }
 
         // Hora fuera de la cuadrícula (desde el panel): primer profesional libre.
-        foreach ($this->availability->candidateStaff($service) as $candidate) {
+        foreach ($this->availability->candidateStaff($service, null, $partySize) as $candidate) {
             if ($this->availability->isAvailable($candidate, $service, $start, null, $enforceRules)) {
                 return $candidate;
             }

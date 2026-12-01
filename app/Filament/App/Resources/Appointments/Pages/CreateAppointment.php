@@ -4,6 +4,7 @@ namespace App\Filament\App\Resources\Appointments\Pages;
 
 use App\Actions\BookAppointment;
 use App\Enums\AppointmentSource;
+use App\Enums\BookingMode;
 use App\Exceptions\BusinessReadOnlyException;
 use App\Exceptions\SlotUnavailableException;
 use App\Filament\App\Pages\Agenda;
@@ -65,7 +66,7 @@ class CreateAppointment extends CreateRecord
     /** Vuelve a elegir la hora que se tocó en la agenda si sigue libre con el nuevo servicio/profesional/día. */
     protected static function refreshSlot(Get $get, Set $set): void
     {
-        $options = SlotOptions::for((int) $get('service_id') ?: null, (int) $get('staff_id') ?: null, $get('date'));
+        $options = SlotOptions::for((int) $get('service_id') ?: null, (int) $get('staff_id') ?: null, $get('date'), null, (int) $get('party_size') ?: null);
         $preferred = $get('preferred_time');
         $match = $preferred ? collect(array_keys($options))->first(fn ($k) => str_starts_with($k, $preferred.'|')) : null;
         $set('slot', $match);
@@ -82,7 +83,7 @@ class CreateAppointment extends CreateRecord
 
         for ($i = 1; $i <= 30; $i++) {
             $candidate = $day->addDays($i)->toDateString();
-            if (SlotOptions::for((int) $get('service_id'), (int) $get('staff_id') ?: null, $candidate) !== []) {
+            if (SlotOptions::for((int) $get('service_id'), (int) $get('staff_id') ?: null, $candidate, null, (int) $get('party_size') ?: null) !== []) {
                 return $candidate;
             }
         }
@@ -131,9 +132,22 @@ class CreateAppointment extends CreateRecord
                     ->required()
                     ->validationMessages(['required' => 'Elija el cliente (o regístrelo con el botón +).']),
             ]),
-            Section::make('2. ¿Qué servicio y con quién?')->columns(['default' => 1, 'md' => 2])->schema([
+            Section::make(fn () => match (Filament::getTenant()->mode()) {
+                BookingMode::Tables => '2. ¿Cuántas personas?',
+                BookingMode::Spaces => '2. ¿Qué tarifa y qué espacio?',
+                default => '2. ¿Qué servicio y con quién?',
+            })->columns(['default' => 1, 'md' => 2])->schema([
+                TextInput::make('party_size')
+                    ->label('Personas')
+                    ->numeric()->minValue(1)->maxValue(500)
+                    ->visible(fn () => Filament::getTenant()->mode() === BookingMode::Tables)
+                    ->required(fn () => Filament::getTenant()->mode() === BookingMode::Tables)
+                    ->helperText('Se aparta la mesa más pequeña donde quepan todos.')
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(fn (Get $get, Set $set) => static::refreshSlot($get, $set)),
                 Select::make('service_id')
-                    ->label('Servicio')
+                    ->label(fn () => Filament::getTenant()->mode()->offeringLabel())
+                    ->default(fn () => Filament::getTenant()->mode() === BookingMode::Tables ? Service::where('is_active', true)->orderBy('sort_order')->value('id') : null)
                     ->options(fn () => Service::where('is_active', true)->orderBy('sort_order')->pluck('name', 'id'))
                     ->required()
                     ->validationMessages(['required' => 'Elija el servicio.'])
@@ -148,8 +162,8 @@ class CreateAppointment extends CreateRecord
                     })
                     ->native(false),
                 Select::make('staff_id')
-                    ->label('Profesional')
-                    ->placeholder('Cualquiera disponible')
+                    ->label(fn () => Filament::getTenant()->mode()->resourceLabel())
+                    ->placeholder(fn () => Filament::getTenant()->mode() === BookingMode::Tables ? 'La mejor mesa disponible' : 'Cualquiera disponible')
                     ->options(fn (Get $get) => $get('service_id')
                         ? Service::find($get('service_id'))?->staff()->where('staff.is_active', true)->pluck('staff.name', 'staff.id')
                         : Staff::where('is_active', true)->pluck('name', 'id'))
@@ -181,7 +195,7 @@ class CreateAppointment extends CreateRecord
                 Select::make('slot')
                     ->label('Hora')
                     ->visible(fn (Get $get) => $get('mode') !== 'manual')
-                    ->options(fn (Get $get) => SlotOptions::for((int) $get('service_id') ?: null, (int) $get('staff_id') ?: null, $get('date')))
+                    ->options(fn (Get $get) => SlotOptions::for((int) $get('service_id') ?: null, (int) $get('staff_id') ?: null, $get('date'), null, (int) $get('party_size') ?: null))
                     ->placeholder(fn (Get $get) => $get('service_id') ? 'Elija una hora' : 'Primero elija el servicio (paso 2)')
                     ->disabled(fn (Get $get) => ! $get('service_id'))
                     ->noOptionsMessage('Ese día no quedan horarios libres')
@@ -189,7 +203,7 @@ class CreateAppointment extends CreateRecord
                         if (! $get('service_id')) {
                             return 'Aparecen las horas libres cuando elija el servicio.';
                         }
-                        if (SlotOptions::for((int) $get('service_id'), (int) $get('staff_id') ?: null, $get('date')) !== []) {
+                        if (SlotOptions::for((int) $get('service_id'), (int) $get('staff_id') ?: null, $get('date'), null, (int) $get('party_size') ?: null) !== []) {
                             return 'Solo se muestran horas dentro del horario del profesional y sin choques.';
                         }
                         $next = static::nextFreeDay($get);
@@ -200,7 +214,7 @@ class CreateAppointment extends CreateRecord
                         Action::make('nextDay')
                             ->label(fn (Get $get) => ($n = static::nextFreeDay($get)) ? 'Ir al '.CarbonImmutable::parse($n)->format('d/m') : 'Sin días libres')
                             ->icon('heroicon-m-arrow-right')
-                            ->visible(fn (Get $get) => $get('service_id') && SlotOptions::for((int) $get('service_id'), (int) $get('staff_id') ?: null, $get('date')) === [] && static::nextFreeDay($get))
+                            ->visible(fn (Get $get) => $get('service_id') && SlotOptions::for((int) $get('service_id'), (int) $get('staff_id') ?: null, $get('date'), null, (int) $get('party_size') ?: null) === [] && static::nextFreeDay($get))
                             ->action(function (Get $get, Set $set) {
                                 $set('date', static::nextFreeDay($get));
                                 static::refreshSlot($get, $set);
@@ -264,6 +278,7 @@ class CreateAppointment extends CreateRecord
                 createdBy: auth()->user(),
                 customer: $customer,
                 outsideHours: $manual,
+                partySize: ! empty($data['party_size']) ? (int) $data['party_size'] : null,
             );
         } catch (SlotUnavailableException|BusinessReadOnlyException $e) {
             $this->fail($e->getMessage());
@@ -291,7 +306,7 @@ class CreateAppointment extends CreateRecord
 
     protected function getCreatedNotificationTitle(): ?string
     {
-        return 'Cita creada y confirmada. Si el cliente autorizó WhatsApp, le llegará el aviso.';
+        return Filament::getTenant()->mode()->bookingLabel().' creada y confirmada. Si el cliente autorizó WhatsApp, le llegará el aviso.';
     }
 
     protected function getRedirectUrl(): string

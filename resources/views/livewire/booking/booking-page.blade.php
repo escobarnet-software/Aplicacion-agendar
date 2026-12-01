@@ -2,7 +2,16 @@
     use App\Support\Phone;
     $business = $this->business;
     $tz = $business->timezone;
-    $steps = ['service' => 'Servicio', 'staff' => 'Profesional', 'time' => 'Día y hora', 'details' => 'Sus datos'];
+    $mode = $business->mode();
+    $isTables = $mode === \App\Enums\BookingMode::Tables;
+    $isSpaces = $mode === \App\Enums\BookingMode::Spaces;
+    $steps = match (true) {
+        $isTables => array_merge(['party' => 'Personas'], $this->services->count() > 1 ? ['service' => 'Tipo'] : [], ['time' => 'Día y hora', 'details' => 'Sus datos']),
+        $isSpaces => ['service' => 'Tarifa', 'staff' => 'Espacio', 'time' => 'Día y hora', 'details' => 'Sus datos'],
+        default => ['service' => 'Servicio', 'staff' => 'Profesional', 'time' => 'Día y hora', 'details' => 'Sus datos'],
+    };
+    $firstStep = array_key_first($steps);
+    $anyLabel = $isSpaces ? 'Cualquier espacio' : 'Cualquier profesional';
     $stepIndex = array_search($step, array_keys($steps), true);
     $fmtTime = fn (string $hhmm) => \Carbon\CarbonImmutable::createFromFormat('H:i', $hhmm)->format('g:i').' '.((int) substr($hhmm, 0, 2) < 12 ? 'a. m.' : 'p. m.');
 @endphp
@@ -53,8 +62,11 @@
             </ol>
             <div class="mt-5"><x-client-status :status="$a->status" /></div>
             <dl class="mt-6 divide-y divide-slate-100 rounded-2xl bg-slate-50 px-4">
-                <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Servicio</dt><dd class="text-right font-medium">{{ $a->service->name }}</dd></div>
-                <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Con</dt><dd class="text-right font-medium">{{ $a->staff->name }}</dd></div>
+                @if ($a->party_size)
+                    <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Personas</dt><dd class="text-right font-medium">{{ $a->party_size }}</dd></div>
+                @endif
+                <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">{{ $mode->offeringLabel() }}</dt><dd class="text-right font-medium">{{ $a->service->name }}</dd></div>
+                <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">{{ $isTables ? 'Mesa' : ($isSpaces ? 'Espacio' : 'Con') }}</dt><dd class="text-right font-medium">{{ $a->staff->name }}</dd></div>
                 <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Cuándo</dt><dd class="text-right font-medium first-letter:uppercase">{{ $a->localStart()->translatedFormat('l j \d\e F') }}, {{ $fmtTime($a->localStart()->format('H:i')) }}</dd></div>
                 @if ($business->address)
                     <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Dónde</dt><dd class="text-right font-medium">{{ $business->address }}</dd></div>
@@ -72,7 +84,7 @@
 
         {{-- Progreso --}}
         <nav class="mt-6" aria-label="Pasos de la reserva">
-            <ol class="grid grid-cols-4 gap-1.5">
+            <ol class="grid gap-1.5" style="grid-template-columns: repeat({{ count($steps) }}, minmax(0, 1fr))">
                 @foreach ($steps as $key => $label)
                     @php($i = $loop->index)
                     <li class="min-w-0">
@@ -84,16 +96,33 @@
         </nav>
 
         <main class="mt-6 flex-1" wire:key="step-{{ $step }}">
-            @if ($step !== 'service')
+            @if ($step !== $firstStep)
                 <button type="button" wire:click="back" class="press -ml-2 mb-3 inline-flex h-11 items-center gap-1 rounded-lg px-2 text-[15px] text-slate-600 hover:text-ink">
                     <svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>
                     Volver
                 </button>
             @endif
 
+            {{-- 0. Personas (restaurantes) --}}
+            @if ($step === 'party')
+                <h2 class="enter text-xl font-semibold">¿Cuántas personas van?</h2>
+                <p class="enter text-sm text-slate-600">Le apartamos una mesa donde quepan todos.</p>
+                <div class="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-5">
+                    @foreach (range(1, (int) $business->setting('max_party_size', 10)) as $n)
+                        <button type="button" wire:click="selectParty({{ $n }})" class="press enter flex h-16 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white hover:border-slate-300" style="animation-delay: {{ min($loop->index, 8) * 20 }}ms">
+                            <span class="text-xl font-semibold tabular-nums leading-none">{{ $n }}</span>
+                            <span class="mt-1 text-[13px] text-slate-600">{{ $n === 1 ? 'persona' : 'personas' }}</span>
+                        </button>
+                    @endforeach
+                </div>
+                @if ($business->phone)
+                    <p class="mt-4 text-sm text-slate-600">¿Son más de {{ (int) $business->setting('max_party_size', 10) }}? <a href="https://wa.me/{{ Phone::forWhatsapp($business->phone) }}?text={{ rawurlencode('Hola, quisiera reservar para un grupo grande.') }}" class="font-medium underline underline-offset-2">Escríbanos por WhatsApp</a>.</p>
+                @endif
+            @endif
+
             {{-- 1. Servicio --}}
             @if ($step === 'service')
-                <h2 class="enter text-xl font-semibold">¿Qué servicio necesita?</h2>
+                <h2 class="enter text-xl font-semibold">{{ match (true) { $isTables => '¿Qué tipo de reserva?', $isSpaces => '¿Qué desea reservar?', default => '¿Qué servicio necesita?' } }}</h2>
                 <ul class="mt-3 grid gap-2.5">
                     @foreach ($this->services as $service)
                         <li class="enter" style="animation-delay: {{ min($loop->index, 6) * 30 }}ms">
@@ -115,7 +144,7 @@
 
             {{-- 2. Profesional --}}
             @if ($step === 'staff')
-                <h2 class="enter text-xl font-semibold">¿Con quién desea su cita?</h2>
+                <h2 class="enter text-xl font-semibold">{{ $isSpaces ? '¿Qué espacio prefiere?' : '¿Con quién desea su cita?' }}</h2>
                 <p class="enter text-sm text-slate-600">{{ $this->service?->name }}</p>
                 <ul class="mt-3 grid gap-2.5">
                     <li class="enter">
@@ -123,14 +152,14 @@
                             <span class="flex size-12 shrink-0 items-center justify-center rounded-full" style="background: var(--brand-soft)" aria-hidden="true">
                                 <svg class="brand-text size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="3"/><circle cx="16.5" cy="10" r="2.5"/><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5M14.5 15c2.6-.4 4.8.8 5.8 3.5"/></svg>
                             </span>
-                            <span><span class="block font-medium">Cualquier profesional</span><span class="block text-sm text-slate-600">Le mostramos más horarios</span></span>
+                            <span><span class="block font-medium">{{ $anyLabel }}</span><span class="block text-sm text-slate-600">Le mostramos más horarios</span></span>
                         </button>
                     </li>
                     @foreach ($this->staffOptions as $member)
                         <li class="enter" style="animation-delay: {{ min($loop->index + 1, 6) * 30 }}ms">
                             <button type="button" wire:click="selectStaff('{{ $member->id }}')" class="press hover-lift flex w-full items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left">
                                 <img src="{{ $member->photoUrl() ?? \App\Support\Avatar::dataUri($member->name, $member->color) }}" alt="" class="size-12 shrink-0 rounded-full object-cover">
-                                <span><span class="block font-medium">{{ $member->name }}</span>@if ($member->specialty)<span class="block text-sm text-slate-600">{{ $member->specialty }}</span>@endif</span>
+                                <span><span class="block font-medium">{{ $member->name }}</span>@if ($member->specialty || $member->capacity)<span class="block text-sm text-slate-600">{{ collect([$member->specialty, $member->capacity ? 'hasta '.$member->capacity.' personas' : null])->filter()->implode(' · ') }}</span>@endif</span>
                             </button>
                         </li>
                     @endforeach
@@ -140,7 +169,7 @@
             {{-- 3. Día y hora --}}
             @if ($step === 'time')
                 <h2 class="enter text-xl font-semibold">Elija el día y la hora</h2>
-                <p class="enter text-sm text-slate-600">{{ $this->service?->name }} · {{ $this->staff?->name ?? 'Cualquier profesional' }}</p>
+                <p class="enter text-sm text-slate-600">{{ $isTables ? 'Mesa para '.$partySize.' '.($partySize === 1 ? 'persona' : 'personas') : $this->service?->name.' · '.($this->staff?->name ?? $anyLabel) }}</p>
 
                 @error('slot')
                     <p class="enter mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">{{ $message }}</p>
@@ -149,7 +178,7 @@
                 @if (empty($this->days))
                     <div class="enter mt-4 rounded-2xl bg-white p-6 text-center ring-1 ring-black/5">
                         <p class="font-medium">No hay horarios disponibles en las próximas semanas</p>
-                        <p class="mt-1 text-sm text-slate-600">Pruebe con otro profesional o escríbanos por WhatsApp.</p>
+                        <p class="mt-1 text-sm text-slate-600">{{ $isTables ? 'Pruebe con menos personas o escríbanos por WhatsApp.' : 'Pruebe con otra opción o escríbanos por WhatsApp.' }}</p>
                     </div>
                 @else
                     <div class="-mx-4 mt-4 overflow-x-auto px-4 [scrollbar-width:none]" role="group" aria-label="Días disponibles">
@@ -193,7 +222,7 @@
                 @php([$t] = explode('|', $chosenSlot))
                 <h2 class="enter text-xl font-semibold">Sus datos</h2>
                 <div class="enter mt-3 rounded-2xl p-4" style="background: var(--brand-soft)">
-                    <p class="font-medium">{{ $this->service?->name }}</p>
+                    <p class="font-medium">{{ $isTables ? 'Mesa para '.$partySize.' '.($partySize === 1 ? 'persona' : 'personas') : $this->service?->name }}</p>
                     <p class="text-[15px] text-slate-700 first-letter:uppercase">{{ \Carbon\CarbonImmutable::parse($date, $tz)->locale('es')->translatedFormat('l j \d\e F') }}, {{ $fmtTime($t) }}</p>
                 </div>
 
@@ -213,8 +242,19 @@
                     <p class="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm leading-relaxed text-slate-700">Al enviar, el negocio recibe su solicitud y la confirma. Mientras tanto, el horario queda apartado para usted.</p>
 
                     <form wire:submit="book" class="mt-4 grid gap-4" novalidate>
+                        @if ($isTables)
+                            <fieldset>
+                                <legend class="mb-1.5 text-sm font-medium">¿Es una ocasión especial? <span class="font-normal text-slate-600">(opcional)</span></legend>
+                                <div class="flex flex-wrap gap-2">
+                                    @foreach (['Cumpleaños', 'Aniversario', 'Negocios', 'Cita romántica', 'Otra'] as $o)
+                                        <button type="button" wire:click="$set('occasion', '{{ $occasion === $o ? '' : $o }}')" aria-pressed="{{ $occasion === $o ? 'true' : 'false' }}"
+                                            @class(['press h-10 rounded-full border px-4 text-sm', 'brand-bg border-transparent' => $occasion === $o, 'border-slate-200 bg-white' => $occasion !== $o])>{{ $o }}</button>
+                                    @endforeach
+                                </div>
+                            </fieldset>
+                        @endif
                         <div>
-                            <label for="notes" class="mb-1.5 block text-sm font-medium">Comentario <span class="font-normal text-slate-600">(opcional)</span></label>
+                            <label for="notes" class="mb-1.5 block text-sm font-medium">{{ $isTables ? 'Algo que debamos saber' : 'Comentario' }} <span class="font-normal text-slate-600">(opcional)</span></label>
                             <textarea id="notes" wire:model="notes" rows="2" class="field h-auto py-3" maxlength="300"></textarea>
                         </div>
 

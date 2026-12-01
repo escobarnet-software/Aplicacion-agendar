@@ -34,10 +34,12 @@ class AvailabilityService
      *
      * @return Collection<int, Staff>
      */
-    public function candidateStaff(Service $service, ?Staff $staff = null): Collection
+    public function candidateStaff(Service $service, ?Staff $staff = null, ?int $partySize = null): Collection
     {
         if ($staff) {
-            return ($staff->is_active ?? true) && $service->staff()->where('staff.id', $staff->id)->exists()
+            $fits = $partySize === null || $staff->capacity === null || $staff->capacity >= $partySize;
+
+            return ($staff->is_active ?? true) && $fits && $service->staff()->where('staff.id', $staff->id)->exists()
                 ? collect([$staff])
                 : collect();
         }
@@ -46,6 +48,9 @@ class AvailabilityService
             ->withoutGlobalScopes()
             ->where('staff.business_id', $service->business_id)
             ->where('staff.is_active', true)
+            // Mesas / habitaciones: solo donde caben todos, de la más pequeña a la más grande.
+            ->when($partySize, fn ($q) => $q->where(fn ($w) => $w->whereNull('staff.capacity')->orWhere('staff.capacity', '>=', $partySize))
+                ->orderByRaw('coalesce(staff.capacity, 9999)'))
             ->orderBy('staff.sort_order')
             ->orderBy('staff.id')
             ->get();
@@ -62,6 +67,7 @@ class AvailabilityService
         ?Staff $staff,
         CarbonInterface|string $date,
         bool $enforceBookingRules = true,
+        ?int $partySize = null,
     ): array {
         $tz = $business->timezone;
         $day = CarbonImmutable::parse(is_string($date) ? $date : $date->format('Y-m-d'), $tz)->startOfDay();
@@ -77,7 +83,7 @@ class AvailabilityService
 
         $byTime = [];
 
-        foreach ($this->candidateStaff($service, $staff) as $candidate) {
+        foreach ($this->candidateStaff($service, $staff, $partySize) as $candidate) {
             $duration = $service->durationFor($candidate) * 60;
             $block = $duration + $service->buffer_minutes * 60;
             $ctx = $this->dayContext($business, $candidate, $day);
@@ -104,8 +110,10 @@ class AvailabilityService
 
         foreach ($byTime as $ts => $candidates) {
             // "Cualquiera": se asigna al profesional con menos citas ese día.
-            usort($candidates, fn (Staff $a, Staff $b) => [($loads[$a->id] ?? 0), $a->sort_order, $a->id]
-                <=> [($loads[$b->id] ?? 0), $b->sort_order, $b->id]);
+            // Con personas (mesas): la mesa más pequeña donde caben, para no gastar mesas grandes.
+            usort($candidates, fn (Staff $a, Staff $b) => $partySize
+                ? [($a->capacity ?? 9999), ($loads[$a->id] ?? 0), $a->id] <=> [($b->capacity ?? 9999), ($loads[$b->id] ?? 0), $b->id]
+                : [($loads[$a->id] ?? 0), $a->sort_order, $a->id] <=> [($loads[$b->id] ?? 0), $b->sort_order, $b->id]);
 
             $start = CarbonImmutable::createFromTimestamp($ts, $tz);
 
@@ -124,14 +132,14 @@ class AvailabilityService
      *
      * @return array<string, int> fecha => cantidad de horarios
      */
-    public function availableDays(Business $business, Service $service, ?Staff $staff, CarbonInterface $from, int $days): array
+    public function availableDays(Business $business, Service $service, ?Staff $staff, CarbonInterface $from, int $days, ?int $partySize = null): array
     {
         $result = [];
         $day = CarbonImmutable::parse($from->format('Y-m-d'), $business->timezone);
 
         for ($i = 0; $i < $days; $i++) {
             $date = $day->addDays($i);
-            $count = count($this->slotsForDay($business, $service, $staff, $date));
+            $count = count($this->slotsForDay($business, $service, $staff, $date, true, $partySize));
 
             if ($count > 0) {
                 $result[$date->format('Y-m-d')] = $count;

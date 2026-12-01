@@ -15,7 +15,7 @@ class SlotOptions
     /**
      * @return array<string, string> "HH:MM|staff_id" => "9:30 a. m. · Dra. Ana"
      */
-    public static function for(?int $serviceId, ?int $staffId, ?string $date, ?int $ignoreAppointmentId = null): array
+    public static function for(?int $serviceId, ?int $staffId, ?string $date, ?int $ignoreAppointmentId = null, ?int $partySize = null): array
     {
         if (! $serviceId || ! $date) {
             return [];
@@ -40,7 +40,7 @@ class SlotOptions
         $now = now();
         $options = [];
 
-        foreach ($availability->slotsForDay($business, $service, $staff, $date, enforceBookingRules: false) as $slot) {
+        foreach ($availability->slotsForDay($business, $service, $staff, $date, enforceBookingRules: false, partySize: $partySize) as $slot) {
             if ($slot['start']->lessThan($now->copy()->subMinutes(30))) {
                 continue;
             }
