@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Client;
 
+use App\Models\ClientAccount;
 use App\Rules\SalvadoranPhone;
 use App\Support\Phone;
 use Illuminate\Support\Facades\Auth;
@@ -34,7 +35,7 @@ class ClientProfile extends Component
         $c = Auth::guard('client')->user();
         $this->name = $c->name;
         $this->phone = Phone::display($c->phone);
-        $this->email = $c->email;
+        $this->email = (string) $c->email;
     }
 
     public function save(): void
@@ -43,11 +44,15 @@ class ClientProfile extends Component
 
         $this->validate([
             'name' => ['required', 'string', 'min:3', 'max:120'],
-            'phone' => ['required', new SalvadoranPhone],
-            'email' => ['required', 'email', 'max:255', Rule::unique('client_accounts', 'email')->ignore($c->id)],
+            'phone' => ['required', new SalvadoranPhone, function ($a, $v, $fail) use ($c) {
+                if (($p = Phone::normalize($v)) && ClientAccount::where('phone', $p)->whereKeyNot($c->id)->exists()) {
+                    $fail('Ese teléfono ya lo usa otra cuenta.');
+                }
+            }],
+            'email' => ['nullable', 'email', 'max:255', Rule::unique('client_accounts', 'email')->ignore($c->id)],
         ], ['email.unique' => 'Ese correo ya lo usa otra cuenta.']);
 
-        $c->update(['name' => trim($this->name), 'phone' => Phone::normalize($this->phone), 'email' => strtolower(trim($this->email))]);
+        $c->update(['name' => trim($this->name), 'phone' => Phone::normalize($this->phone), 'email' => filled($this->email) ? strtolower(trim($this->email)) : null]);
         $this->saved = 'Sus datos quedaron guardados.';
     }
 

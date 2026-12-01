@@ -3,6 +3,7 @@
 namespace App\Livewire\Booking;
 
 use App\Actions\BookAppointment;
+use App\Actions\LoginClientAccount;
 use App\Actions\RegisterClientAccount;
 use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
@@ -290,24 +291,16 @@ class BookingPage extends Component
         unset($this->client);
     }
 
-    public function loginClient(): void
+    /** Entra con teléfono o DUI ($loginEmail guarda ese dato por compatibilidad). */
+    public function loginClient(LoginClientAccount $login): void
     {
-        $key = 'client-login:'.request()->ip();
-
-        if (RateLimiter::tooManyAttempts($key, 6)) {
-            $this->addError('loginEmail', 'Demasiados intentos. Espere un minuto.');
-
-            return;
-        }
-
-        if (! Auth::guard('client')->attempt(['email' => strtolower(trim($this->loginEmail)), 'password' => $this->loginPassword, 'is_active' => true], true)) {
-            RateLimiter::hit($key, 60);
-            $this->addError('loginEmail', 'El correo o la contraseña no coinciden.');
+        if ($error = $login->handle($this->loginEmail, $this->loginPassword)) {
+            $this->addError('loginEmail', $error);
+            $this->reset('loginPassword');
 
             return;
         }
 
-        session()->regenerate();
         $this->reset('loginPassword');
         unset($this->client);
     }

@@ -23,16 +23,19 @@ class RegisterClientAccount
             'dui' => ['required', new ValidDui],
             'dui_normalized' => ['nullable', function ($attr, $value, $fail) {
                 if ($value && ClientAccount::where('dui_hash', Dui::hash($value))->exists()) {
-                    $fail('Ya existe una cuenta con ese DUI. Inicie sesión.');
+                    $fail('Ya existe una cuenta con ese DUI. Entre con su DUI y su contraseña.');
                 }
             }],
-            'phone' => ['required', new SalvadoranPhone],
-            'email' => ['required', 'email', 'max:255', 'unique:client_accounts,email'],
+            'phone' => ['required', new SalvadoranPhone, function ($attr, $value, $fail) {
+                if (($p = Phone::normalize($value)) && ClientAccount::where('phone', $p)->exists()) {
+                    $fail('Ya existe una cuenta con ese teléfono. Entre con su teléfono o DUI.');
+                }
+            }],
+            'email' => ['nullable', 'email', 'max:255', 'unique:client_accounts,email'],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
         ], [
             'name.required' => 'Escriba su nombre completo como aparece en su DUI.',
             'name.min' => 'Escriba su nombre completo como aparece en su DUI.',
-            'email.required' => 'Escriba su correo; lo usará para entrar.',
             'email.email' => 'Escriba un correo válido, con @.',
             'email.unique' => 'Ya existe una cuenta con ese correo. Inicie sesión.',
             'password.required' => 'Cree una contraseña.',
@@ -43,7 +46,7 @@ class RegisterClientAccount
 
         $account = ClientAccount::create([
             'name' => trim($data['name']),
-            'email' => strtolower(trim($data['email'])),
+            'email' => filled($data['email'] ?? null) ? strtolower(trim($data['email'])) : null,
             'phone' => Phone::normalize($data['phone']),
             'dui' => $data['dui_normalized'],
             'password' => $data['password'],

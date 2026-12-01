@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Client\BusinessDirectory;
+use App\Livewire\Client\ClientAuth;
 use App\Livewire\Client\ClientProfile;
 use App\Models\Appointment;
 use App\Models\ClientAccount;
@@ -54,4 +55,50 @@ it('el cliente actualiza su perfil y su contraseña', function () {
 
 it('sirve el manifest de la app de clientes', function () {
     $this->getJson('/mi/manifest.webmanifest')->assertOk()->assertJsonPath('start_url', '/mi')->assertJsonPath('display', 'standalone');
+});
+
+it('el cliente entra con su teléfono o con su DUI, sin correo', function () {
+    Livewire::test(ClientAuth::class)->set('identifier', '7000-1234')->set('password', 'password123')->call('login')
+        ->assertHasNoErrors()->assertRedirect(route('client.home'));
+    expect(Auth::guard('client')->id())->toBe($this->client->id);
+
+    Auth::guard('client')->logout();
+    Livewire::test(ClientAuth::class)->set('identifier', '01234567-8')->set('password', 'password123')->call('login')
+        ->assertHasNoErrors();
+    expect(Auth::guard('client')->id())->toBe($this->client->id);
+});
+
+it('con correo o clave equivocada no entra y no dice si la cuenta existe', function () {
+    Livewire::test(ClientAuth::class)->set('identifier', 'ana@correo.test')->set('password', 'password123')->call('login')
+        ->assertHasErrors(['identifier']);
+    Livewire::test(ClientAuth::class)->set('identifier', '7000-1234')->set('password', 'otra-clave1')->call('login')
+        ->assertHasErrors(['identifier']);
+    Livewire::test(ClientAuth::class)->set('identifier', '7999-9999')->set('password', 'otra-clave1')->call('login')
+        ->assertHasErrors(['identifier']);
+
+    expect(Auth::guard('client')->check())->toBeFalse();
+});
+
+it('bloquea la cuenta 5 minutos tras 5 claves equivocadas', function () {
+    foreach (range(1, 5) as $i) {
+        Livewire::test(ClientAuth::class)->set('identifier', '7000-1234')->set('password', 'mala-clave'.$i)->call('login');
+    }
+
+    Livewire::test(ClientAuth::class)->set('identifier', '7000-1234')->set('password', 'password123')->call('login')
+        ->assertHasErrors(['identifier']);
+    expect(Auth::guard('client')->check())->toBeFalse();
+});
+
+it('se registra sin correo y no permite dos cuentas con el mismo teléfono', function () {
+    Livewire::test(ClientAuth::class)->set('mode', 'register')
+        ->set('name', 'Pedro Pérez Gómez')->set('dui', '00000001-8')->set('phone', '7000-1234')
+        ->set('password', 'clave1234')->set('password_confirmation', 'clave1234')
+        ->call('register')->assertHasErrors(['phone']);
+
+    Livewire::test(ClientAuth::class)->set('mode', 'register')
+        ->set('name', 'Pedro Pérez Gómez')->set('dui', '00000001-8')->set('phone', '7555-1234')
+        ->set('password', 'clave1234')->set('password_confirmation', 'clave1234')
+        ->call('register')->assertHasNoErrors();
+
+    expect(ClientAccount::where('phone', '+50375551234')->first()->email)->toBeNull();
 });

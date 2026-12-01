@@ -65,16 +65,16 @@
             <li class="grid gap-3 sm:grid-cols-[40px_1fr]">
                 <span class="flex size-10 items-center justify-center rounded-full bg-[var(--brand-soft)] font-semibold text-[var(--brand)]">1</span>
                 <div>
-                    <p class="text-lg font-semibold">Reserve una cita como cliente</p>
-                    <p class="mt-1 text-[15px] text-slate-700">Entra a la app como Andrea. Toque <strong>Reservar</strong> → elija <strong>Clínica Dental Sonrisa Plena</strong> → un servicio → un horario → <strong>Confirmar mi cita</strong>.</p>
+                    <p class="text-lg font-semibold">Pida una cita como cliente</p>
+                    <p class="mt-1 text-[15px] text-slate-700">Entra a la app como Andrea (ella entra con su teléfono o DUI). Toque <strong>Reservar</strong> → elija <strong>Clínica Dental Sonrisa Plena</strong> → un servicio → un horario → <strong>Enviar solicitud de cita</strong>. Su cita queda <strong>«Esperando confirmación»</strong>: el cliente no puede confirmarla.</p>
                     <div class="mt-3 flex flex-col gap-2 sm:flex-row">{!! $quick('cliente', 'Entrar como cliente (Andrea)') !!}</div>
                 </div>
             </li>
             <li class="grid gap-3 sm:grid-cols-[40px_1fr]">
                 <span class="flex size-10 items-center justify-center rounded-full bg-[var(--brand-soft)] font-semibold text-[var(--brand)]">2</span>
                 <div>
-                    <p class="text-lg font-semibold">Vea la reserva en el panel del negocio</p>
-                    <p class="mt-1 text-[15px] text-slate-700">Entra como la dueña de la clínica. Toque la campanita 🔔 (arriba a la derecha): ahí está el aviso de la reserva. También la ve en <strong>Lista de citas → Reservas en línea</strong> y en <strong>Agenda</strong>.</p>
+                    <p class="text-lg font-semibold">Confirme la solicitud como negocio</p>
+                    <p class="mt-1 text-[15px] text-slate-700">Entra como la dueña. En <strong>Lista de citas</strong> se abre la pestaña <strong>Por confirmar</strong> → abra la cita → <strong>Confirmar cita</strong> (o <strong>Rechazar solicitud</strong>). Al confirmar, a Andrea le llega el aviso y en su app dice <strong>«Confirmada por el negocio»</strong>. Para crear una cita usted mismo: <strong>Agenda → Nueva cita</strong> (o toque una hora en el calendario); esas citas nacen confirmadas.</p>
                     <div class="mt-3 flex flex-col gap-2 sm:flex-row">{!! $quick('duena', 'Entrar como dueña de la clínica') !!}</div>
                 </div>
             </li>
@@ -125,9 +125,9 @@
         <p class="mt-1 text-[15px] text-slate-700">Todas usan la clave <code class="rounded bg-slate-100 px-1.5 py-0.5">password</code>.</p>
         <div class="mt-4 overflow-x-auto">
             <table class="w-full min-w-[520px] text-left text-[15px]">
-                <thead class="text-sm text-slate-600"><tr><th class="py-2 pr-4 font-medium">Quién</th><th class="py-2 pr-4 font-medium">Correo</th><th class="py-2 font-medium">Entra en</th></tr></thead>
+                <thead class="text-sm text-slate-600"><tr><th class="py-2 pr-4 font-medium">Quién</th><th class="py-2 pr-4 font-medium">Entra con</th><th class="py-2 font-medium">Entra en</th></tr></thead>
                 <tbody class="divide-y divide-slate-100">
-                    <tr><td class="py-2.5 pr-4">Cliente (Andrea)</td><td class="py-2.5 pr-4">cliente@correo.test</td><td class="py-2.5">/mi</td></tr>
+                    <tr><td class="py-2.5 pr-4">Cliente (Andrea)</td><td class="py-2.5 pr-4">Teléfono 7123-4567 o DUI 01234567-8</td><td class="py-2.5">/mi</td></tr>
                     <tr><td class="py-2.5 pr-4">Dueña, clínica dental</td><td class="py-2.5 pr-4">duena@sonrisaplena.test</td><td class="py-2.5">/app</td></tr>
                     <tr><td class="py-2.5 pr-4">Recepcionista</td><td class="py-2.5 pr-4">recepcion@sonrisaplena.test</td><td class="py-2.5">/app</td></tr>
                     <tr><td class="py-2.5 pr-4">Profesional</td><td class="py-2.5 pr-4">jhernandez@sonrisaplena.test</td><td class="py-2.5">/app</td></tr>

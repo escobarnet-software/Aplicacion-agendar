@@ -41,8 +41,8 @@ class ClientAccountResource extends Resource
     {
         return $schema->components([
             TextInput::make('name')->label('Nombre')->required(),
-            TextInput::make('email')->label('Correo')->email()->required()->unique(ignoreRecord: true),
-            TextInput::make('phone')->label('WhatsApp')->required()->rule(new SalvadoranPhone)
+            TextInput::make('email')->label('Correo (opcional)')->email()->nullable()->unique(ignoreRecord: true),
+            TextInput::make('phone')->label('WhatsApp (para entrar)')->required()->rule(new SalvadoranPhone)
                 ->formatStateUsing(fn ($state) => Phone::display($state))->dehydrateStateUsing(fn ($state) => Phone::normalize($state)),
             TextInput::make('dui')->label('DUI')->required()->rule(new ValidDui)->dehydrateStateUsing(fn ($state) => Dui::normalize($state)),
             TextInput::make('password')->label('Nueva contraseña')->password()->revealable()

@@ -3,7 +3,7 @@
 
     <main class="enter mt-8 rounded-3xl bg-white p-6 ring-1 ring-black/5 sm:p-8">
         <h1 class="text-2xl font-semibold tracking-tight">{{ $mode === 'register' ? 'Crear mi cuenta' : 'Bienvenido' }}</h1>
-        <p class="mt-1 text-[15px] text-slate-600">{{ $mode === 'register' ? 'Con su DUI, una sola vez. Le sirve en todos los negocios.' : 'Entre para reservar y ver sus citas en clínicas, barberías y salones.' }}</p>
+        <p class="mt-1 text-[15px] text-slate-600">{{ $mode === 'register' ? 'Con su DUI, una sola vez. Le sirve en todos los negocios.' : 'Entre con su teléfono o su DUI para reservar y ver sus citas.' }}</p>
 
         @if ($mode === 'register')
             <form wire:submit="register" class="mt-6 grid gap-4" novalidate>
@@ -11,7 +11,7 @@
                     ['name', 'Nombre completo (como en su DUI)', 'text', 'name', null],
                     ['dui', 'DUI', 'text', 'off', '01234567-8'],
                     ['phone', 'WhatsApp', 'tel', 'tel-national', '7000 0000'],
-                    ['email', 'Correo electrónico', 'email', 'email', null],
+                    ['email', 'Correo (opcional)', 'email', 'email', null],
                     ['password', 'Contraseña', 'password', 'new-password', null],
                     ['password_confirmation', 'Repita la contraseña', 'password', 'new-password', null],
                 ] as [$f, $label, $type, $auto, $ph])
@@ -28,13 +28,14 @@
         @else
             <form wire:submit="login" class="mt-6 grid gap-4" novalidate>
                 <div>
-                    <label for="email" class="mb-1.5 block text-sm font-medium">Correo electrónico</label>
-                    <input id="email" type="email" wire:model="email" autocomplete="email" class="field" @error('email') aria-invalid="true" aria-describedby="email-e" @enderror>
-                    @error('email')<p id="email-e" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
+                    <label for="identifier" class="mb-1.5 block text-sm font-medium">Teléfono o DUI</label>
+                    <input id="identifier" type="text" wire:model="identifier" autocomplete="username" inputmode="numeric" placeholder="7000-0000 o 01234567-8" class="field" @error('identifier') aria-invalid="true" aria-describedby="identifier-e" @enderror>
+                    @error('identifier')<p id="identifier-e" class="mt-1.5 text-sm text-rose-700" role="alert">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="password" class="mb-1.5 block text-sm font-medium">Contraseña</label>
-                    <input id="password" type="password" wire:model="password" autocomplete="current-password" class="field">
+                    <input id="password" type="password" wire:model="password" autocomplete="current-password" class="field" @error('password') aria-invalid="true" @enderror>
+                    @error('password')<p class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
                 </div>
                 <button type="submit" class="press brand-bg flex h-12 items-center justify-center rounded-xl font-medium">Entrar</button>
                 <p class="text-center text-sm text-slate-600">¿No tiene cuenta? <a href="{{ route('client.register') }}" class="font-medium underline underline-offset-2">Crear cuenta</a></p>

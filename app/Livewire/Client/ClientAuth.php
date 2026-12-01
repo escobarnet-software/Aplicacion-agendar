@@ -2,9 +2,9 @@
 
 namespace App\Livewire\Client;
 
+use App\Actions\LoginClientAccount;
 use App\Actions\RegisterClientAccount;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -37,24 +37,23 @@ class ClientAuth extends Component
         $this->mode = request()->routeIs('client.register') ? 'register' : $this->mode;
     }
 
-    public function login(): void
+    /** Teléfono o DUI para entrar. */
+    public string $identifier = '';
+
+    public function login(LoginClientAccount $login): void
     {
-        $key = 'client-login:'.request()->ip();
+        $this->validate(['identifier' => 'required', 'password' => 'required'], [
+            'identifier.required' => 'Escriba su teléfono o su DUI.',
+            'password.required' => 'Escriba su contraseña.',
+        ]);
 
-        if (RateLimiter::tooManyAttempts($key, 6)) {
-            $this->addError('email', 'Demasiados intentos. Espere un minuto.');
-
-            return;
-        }
-
-        if (! Auth::guard('client')->attempt(['email' => strtolower(trim($this->email)), 'password' => $this->password, 'is_active' => true], true)) {
-            RateLimiter::hit($key, 60);
-            $this->addError('email', 'El correo o la contraseña no coinciden.');
+        if ($error = $login->handle($this->identifier, $this->password)) {
+            $this->addError('identifier', $error);
+            $this->reset('password');
 
             return;
         }
 
-        session()->regenerate();
         $this->redirectIntended(route('client.home'));
     }
 
