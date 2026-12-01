@@ -4,6 +4,7 @@ namespace App\Livewire\Booking;
 
 use App\Actions\CancelAppointment;
 use App\Actions\RescheduleAppointment;
+use App\Enums\BookingMode;
 use App\Exceptions\BusinessReadOnlyException;
 use App\Exceptions\SlotUnavailableException;
 use App\Models\Appointment;
@@ -28,6 +29,9 @@ class ManageAppointment extends Component
     public ?string $date = null;
 
     public ?string $notice = null;
+
+    /** Número de comprobante del anticipo que escribe el cliente. */
+    public string $depositReference = '';
 
     public function mount(string $token): void
     {
@@ -83,9 +87,30 @@ class ManageAppointment extends Component
         $this->notice = 'Su cita fue cancelada. Si lo desea, puede reservar otra.';
     }
 
+    /** El cliente avisa que ya pagó el anticipo; el negocio lo verifica y confirma. */
+    public function reportDeposit(): void
+    {
+        $a = $this->appointment;
+
+        if (! $a->depositPending() || ! $a->status->isActive()) {
+            return;
+        }
+
+        $this->validate(['depositReference' => ['required', 'string', 'min:3', 'max:120']], [
+            'depositReference.required' => 'Escriba el número de comprobante o referencia del pago.',
+            'depositReference.min' => 'Escriba el número de comprobante completo.',
+        ]);
+
+        $a->forceFill(['deposit_status' => 'reportado', 'deposit_reference' => trim($this->depositReference)])->save();
+        app(AuditLogger::class)->log('anticipo.reportado', $a, ['referencia' => trim($this->depositReference)], $a->business);
+        unset($this->appointment);
+        $this->reset('depositReference');
+        $this->notice = 'Gracias. El negocio revisará su pago y confirmará su reserva.';
+    }
+
     public function startReschedule(): void
     {
-        if (! $this->appointment->canBeChangedByCustomer()) {
+        if (! $this->appointment->canBeChangedByCustomer() || $this->appointment->business->mode() === BookingMode::Stays) {
             return;
         }
 

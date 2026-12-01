@@ -5,6 +5,9 @@ use App\Http\Controllers\PwaController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use App\Livewire\Booking\BookingPage;
 use App\Livewire\Booking\ManageAppointment;
+use App\Livewire\Booking\ManageOrder;
+use App\Livewire\Booking\OrderPage;
+use App\Livewire\Booking\StayBooking;
 use App\Livewire\Client\BusinessDirectory;
 use App\Livewire\Client\ClientAuth;
 use App\Livewire\Client\ClientHome;
@@ -26,6 +29,9 @@ Route::view('/privacidad', 'legal.privacy')->name('legal.privacy');
 
 // Página pública de reservas de cada negocio
 Route::get('/r/{slug}', BookingPage::class)->name('booking.show');
+Route::get('/r/{slug}/hospedaje', StayBooking::class)->name('booking.stay');
+Route::get('/r/{slug}/pedido', OrderPage::class)->name('booking.order');
+Route::get('/p/{token}', ManageOrder::class)->name('order.manage');
 
 // El cliente gestiona su cita con el token que recibió por WhatsApp
 Route::get('/c/{token}', ManageAppointment::class)

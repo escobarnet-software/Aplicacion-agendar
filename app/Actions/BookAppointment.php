@@ -117,7 +117,7 @@ class BookAppointment
     }
 
     /** Avisa al dueño, a recepción y al profesional de la cita. */
-    protected function notifyTeam(Business $business, Appointment $appointment): void
+    public function notifyTeam(Business $business, Appointment $appointment): void
     {
         try {
             User::query()

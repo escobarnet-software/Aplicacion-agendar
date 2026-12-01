@@ -3,6 +3,7 @@
 namespace App\Filament\App\Resources\Appointments\Pages;
 
 use App\Actions\BookAppointment;
+use App\Actions\BookStay;
 use App\Enums\AppointmentSource;
 use App\Enums\BookingMode;
 use App\Exceptions\BusinessReadOnlyException;
@@ -56,6 +57,9 @@ class CreateAppointment extends CreateRecord
 
         $this->form->fill([
             'date' => $fecha ?? today(Filament::getTenant()->timezone)->toDateString(),
+            'checkin' => $fecha ?? today(Filament::getTenant()->timezone)->toDateString(),
+            'checkout' => CarbonImmutable::parse($fecha ?? today(Filament::getTenant()->timezone)->toDateString())->addDay()->toDateString(),
+            'guests' => 2,
             'staff_id' => $staffId,
             'mode' => 'libre',
             'preferred_time' => $hora,
@@ -174,70 +178,82 @@ class CreateAppointment extends CreateRecord
                     ->afterStateUpdated(fn (Get $get, Set $set) => static::refreshSlot($get, $set))
                     ->native(false),
             ]),
-            Section::make('3. ¿Cuándo?')->columnSpanFull()->columns(['default' => 1, 'md' => 3])->schema([
-                DatePicker::make('date')
-                    ->label('Día')
-                    ->required()
-                    ->native(false)
-                    ->displayFormat('D d/m/Y')
-                    ->minDate(today(Filament::getTenant()->timezone))
-                    ->live()
-                    ->afterStateUpdated(fn (Get $get, Set $set) => static::refreshSlot($get, $set)),
-                ToggleButtons::make('mode')
-                    ->label('Tipo de hora')
-                    ->options(['libre' => 'Horarios libres', 'manual' => 'Otra hora'])
-                    ->icons(['libre' => 'heroicon-m-sparkles', 'manual' => 'heroicon-m-pencil-square'])
-                    ->helperText('«Otra hora» sirve para atender fuera del horario normal. Igual se evita que choque con otra cita.')
-                    ->inline()
-                    ->grouped()
-                    ->default('libre')
-                    ->live(),
-                Select::make('slot')
-                    ->label('Hora')
-                    ->visible(fn (Get $get) => $get('mode') !== 'manual')
-                    ->options(fn (Get $get) => SlotOptions::for((int) $get('service_id') ?: null, (int) $get('staff_id') ?: null, $get('date'), null, (int) $get('party_size') ?: null))
-                    ->placeholder(fn (Get $get) => $get('service_id') ? 'Elija una hora' : 'Primero elija el servicio (paso 2)')
-                    ->disabled(fn (Get $get) => ! $get('service_id'))
-                    ->noOptionsMessage('Ese día no quedan horarios libres')
-                    ->helperText(function (Get $get) use ($fmtDay) {
-                        if (! $get('service_id')) {
-                            return 'Aparecen las horas libres cuando elija el servicio.';
-                        }
-                        if (SlotOptions::for((int) $get('service_id'), (int) $get('staff_id') ?: null, $get('date'), null, (int) $get('party_size') ?: null) !== []) {
-                            return 'Solo se muestran horas dentro del horario del profesional y sin choques.';
-                        }
-                        $next = static::nextFreeDay($get);
+            Section::make('3. ¿Qué fechas?')->columnSpanFull()->columns(['default' => 1, 'md' => 3])
+                ->visible(fn () => Filament::getTenant()->mode() === BookingMode::Stays)
+                ->schema([
+                    DatePicker::make('checkin')->label('Entrada')->native(false)->displayFormat('D d/m/Y')->required()->default(fn () => today(Filament::getTenant()->timezone)->toDateString()),
+                    DatePicker::make('checkout')->label('Salida')->native(false)->displayFormat('D d/m/Y')->required()->after('checkin')
+                        ->default(fn () => today(Filament::getTenant()->timezone)->addDay()->toDateString())
+                        ->validationMessages(['after' => 'La salida debe ser después de la entrada.']),
+                    TextInput::make('guests')->label('Huéspedes')->numeric()->minValue(1)->default(2)->required(),
+                    Textarea::make('stay_notes')->label('Notas (opcional)')->rows(2)->columnSpanFull(),
+                ]),
+            Section::make('3. ¿Cuándo?')->columnSpanFull()->columns(['default' => 1, 'md' => 3])
+                ->visible(fn () => Filament::getTenant()->mode() !== BookingMode::Stays)
+                ->schema([
+                    DatePicker::make('date')
+                        ->label('Día')
+                        ->required()
+                        ->native(false)
+                        ->displayFormat('D d/m/Y')
+                        ->minDate(today(Filament::getTenant()->timezone))
+                        ->live()
+                        ->afterStateUpdated(fn (Get $get, Set $set) => static::refreshSlot($get, $set)),
+                    ToggleButtons::make('mode')
+                        ->label('Tipo de hora')
+                        ->options(['libre' => 'Horarios libres', 'manual' => 'Otra hora'])
+                        ->icons(['libre' => 'heroicon-m-sparkles', 'manual' => 'heroicon-m-pencil-square'])
+                        ->helperText('«Otra hora» sirve para atender fuera del horario normal. Igual se evita que choque con otra cita.')
+                        ->inline()
+                        ->grouped()
+                        ->default('libre')
+                        ->live(),
+                    Select::make('slot')
+                        ->label('Hora')
+                        ->visible(fn (Get $get) => $get('mode') !== 'manual')
+                        ->options(fn (Get $get) => SlotOptions::for((int) $get('service_id') ?: null, (int) $get('staff_id') ?: null, $get('date'), null, (int) $get('party_size') ?: null))
+                        ->placeholder(fn (Get $get) => $get('service_id') ? 'Elija una hora' : 'Primero elija el servicio (paso 2)')
+                        ->disabled(fn (Get $get) => ! $get('service_id'))
+                        ->noOptionsMessage('Ese día no quedan horarios libres')
+                        ->helperText(function (Get $get) use ($fmtDay) {
+                            if (! $get('service_id')) {
+                                return 'Aparecen las horas libres cuando elija el servicio.';
+                            }
+                            if (SlotOptions::for((int) $get('service_id'), (int) $get('staff_id') ?: null, $get('date'), null, (int) $get('party_size') ?: null) !== []) {
+                                return 'Solo se muestran horas dentro del horario del profesional y sin choques.';
+                            }
+                            $next = static::nextFreeDay($get);
 
-                        return 'Ese día ya no hay horarios libres'.($next ? '. El próximo día con espacio es el '.$fmtDay($next).' (botón de arriba)' : '').'. También puede usar «Otra hora».';
-                    })
-                    ->hintAction(
-                        Action::make('nextDay')
-                            ->label(fn (Get $get) => ($n = static::nextFreeDay($get)) ? 'Ir al '.CarbonImmutable::parse($n)->format('d/m') : 'Sin días libres')
-                            ->icon('heroicon-m-arrow-right')
-                            ->visible(fn (Get $get) => $get('service_id') && SlotOptions::for((int) $get('service_id'), (int) $get('staff_id') ?: null, $get('date'), null, (int) $get('party_size') ?: null) === [] && static::nextFreeDay($get))
-                            ->action(function (Get $get, Set $set) {
-                                $set('date', static::nextFreeDay($get));
-                                static::refreshSlot($get, $set);
-                            })
-                    )
-                    ->required(fn (Get $get) => $get('mode') !== 'manual')
-                    ->validationMessages(['required' => 'Elija una hora libre o cambie a «Otra hora».'])
-                    ->native(false),
-                TimePicker::make('manual_time')
-                    ->label('Hora')
-                    ->visible(fn (Get $get) => $get('mode') === 'manual')
-                    ->seconds(false)
-                    // Hora de reloj del negocio, sin convertir a otra zona horaria.
-                    ->timezone(config('app.timezone'))
-                    ->native(false)
-                    ->displayFormat('g:i A')
-                    ->minutesStep(5)
-                    ->required(fn (Get $get) => $get('mode') === 'manual')
-                    ->validationMessages(['required' => 'Escriba la hora de la cita.'])
-                    ->helperText(fn (Get $get) => $get('staff_id') ? null : 'Con «Otra hora» elija también el profesional (paso 2).'),
-                Hidden::make('preferred_time'),
-                Textarea::make('notes')->label('Notas (opcional)')->rows(2)->columnSpanFull(),
-            ]),
+                            return 'Ese día ya no hay horarios libres'.($next ? '. El próximo día con espacio es el '.$fmtDay($next).' (botón de arriba)' : '').'. También puede usar «Otra hora».';
+                        })
+                        ->hintAction(
+                            Action::make('nextDay')
+                                ->label(fn (Get $get) => ($n = static::nextFreeDay($get)) ? 'Ir al '.CarbonImmutable::parse($n)->format('d/m') : 'Sin días libres')
+                                ->icon('heroicon-m-arrow-right')
+                                ->visible(fn (Get $get) => $get('service_id') && SlotOptions::for((int) $get('service_id'), (int) $get('staff_id') ?: null, $get('date'), null, (int) $get('party_size') ?: null) === [] && static::nextFreeDay($get))
+                                ->action(function (Get $get, Set $set) {
+                                    $set('date', static::nextFreeDay($get));
+                                    static::refreshSlot($get, $set);
+                                })
+                        )
+                        ->required(fn (Get $get) => $get('mode') !== 'manual')
+                        ->validationMessages(['required' => 'Elija una hora libre o cambie a «Otra hora».'])
+                        ->native(false),
+                    TimePicker::make('manual_time')
+                        ->label('Hora')
+                        ->visible(fn (Get $get) => $get('mode') === 'manual')
+                        ->seconds(false)
+                        // Hora de reloj del negocio, sin convertir a otra zona horaria.
+                        ->timezone(config('app.timezone'))
+                        ->native(false)
+                        ->displayFormat('g:i A')
+                        ->minutesStep(5)
+                        ->required(fn (Get $get) => $get('mode') === 'manual')
+                        ->validationMessages(['required' => 'Escriba la hora de la cita.'])
+                        ->helperText(fn (Get $get) => $get('staff_id') ? null : 'Con «Otra hora» elija también el profesional (paso 2).'),
+                    Hidden::make('preferred_time'),
+                    Textarea::make('notes')->label('Notas (opcional)')->rows(2)->columnSpanFull(),
+                ]),
         ]);
     }
 
@@ -246,6 +262,18 @@ class CreateAppointment extends CreateRecord
         $business = Filament::getTenant();
         $service = Service::findOrFail($data['service_id']);
         $customer = Customer::findOrFail($data['customer_id']);
+
+        if ($business->mode() === BookingMode::Stays) {
+            try {
+                return app(BookStay::class)->handle(
+                    $business, $service, $data['checkin'], $data['checkout'], (int) $data['guests'], $customer,
+                    AppointmentSource::Panel, $data['stay_notes'] ?? null, auth()->user(),
+                    ! empty($data['staff_id']) ? Staff::findOrFail($data['staff_id']) : null,
+                );
+            } catch (SlotUnavailableException|BusinessReadOnlyException $e) {
+                $this->fail($e->getMessage());
+            }
+        }
         $manual = ($data['mode'] ?? 'libre') === 'manual';
 
         if ($manual) {

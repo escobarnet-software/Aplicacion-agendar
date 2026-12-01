@@ -5,6 +5,8 @@
     $tz = $business->timezone;
     $fmtTime = fn (string $hhmm) => \Carbon\CarbonImmutable::createFromFormat('H:i', $hhmm)->format('g:i').' '.((int) substr($hhmm, 0, 2) < 12 ? 'a. m.' : 'p. m.');
     $canChange = $a->canBeChangedByCustomer();
+    $mode = $business->mode();
+    $isStay = $mode === \App\Enums\BookingMode::Stays;
 @endphp
 
 <div class="mx-auto flex min-h-svh w-full max-w-xl flex-col px-4 pb-10 pt-6 sm:pt-10">
@@ -31,17 +33,43 @@
             </div>
             <div class="mt-3"><x-client-status :status="$a->status" hint /></div>
             <dl class="mt-5 divide-y divide-slate-100 rounded-2xl bg-slate-50 px-4">
-                <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Servicio</dt><dd class="text-right font-medium">{{ $a->service->name }}</dd></div>
-                <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Con</dt><dd class="text-right font-medium">{{ $a->staff->name }}</dd></div>
-                <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Cuándo</dt><dd class="text-right font-medium first-letter:uppercase">{{ $a->localStart()->translatedFormat('l j \d\e F') }}, {{ $fmtTime($a->localStart()->format('H:i')) }}</dd></div>
-                <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Precio</dt><dd class="text-right font-medium tabular-nums">${{ number_format($a->price, 2) }}</dd></div>
+                <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">{{ $mode->offeringLabel() }}</dt><dd class="text-right font-medium">{{ $a->service->name }}</dd></div>
+                @if ($a->party_size)
+                    <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">{{ $isStay ? 'Huéspedes' : 'Personas' }}</dt><dd class="text-right font-medium">{{ $a->party_size }}</dd></div>
+                @endif
+                @if ($mode !== \App\Enums\BookingMode::Tables && ! $isStay)
+                    <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">{{ $mode === \App\Enums\BookingMode::Spaces ? 'Espacio' : 'Con' }}</dt><dd class="text-right font-medium">{{ $a->staff->name }}</dd></div>
+                @endif
+                @if ($isStay)
+                    <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Entrada</dt><dd class="text-right font-medium first-letter:uppercase">{{ $a->localStart()->translatedFormat('l j \d\e F') }}, {{ $fmtTime($a->localStart()->format('H:i')) }}</dd></div>
+                    <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Salida</dt><dd class="text-right font-medium first-letter:uppercase">{{ $a->ends_at->setTimezone($tz)->locale('es')->translatedFormat('l j \d\e F') }}, {{ $fmtTime($a->ends_at->setTimezone($tz)->format('H:i')) }}</dd></div>
+                @else
+                    <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Cuándo</dt><dd class="text-right font-medium first-letter:uppercase">{{ $a->localStart()->translatedFormat('l j \d\e F') }}, {{ $fmtTime($a->localStart()->format('H:i')) }}</dd></div>
+                @endif
+                @if ((float) $a->price > 0)
+                    <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">{{ $isStay ? 'Total ('.$a->nights().' '.($a->nights() === 1 ? 'noche' : 'noches').')' : 'Precio' }}</dt><dd class="text-right font-medium tabular-nums">${{ number_format($a->price, 2) }}</dd></div>
+                @endif
             </dl>
+
+            @if ($a->depositPending() && $a->status->isActive())
+                @include('livewire.booking.partials.deposit-box', ['a' => $a])
+                @if ($a->deposit_status !== 'reportado')
+                    <form wire:submit="reportDeposit" class="mt-3 flex gap-2">
+                        <label for="depositReference" class="sr-only">Número de comprobante</label>
+                        <input id="depositReference" type="text" wire:model="depositReference" placeholder="N.º de comprobante" class="field min-w-0 flex-1" @error('depositReference') aria-invalid="true" @enderror>
+                        <button type="submit" class="press brand-bg h-12 shrink-0 rounded-xl px-4 font-medium">Ya pagué</button>
+                    </form>
+                    @error('depositReference')<p class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
+                @endif
+            @endif
 
             @if ($a->status->isActive() && ! $rescheduling)
                 <div class="mt-6 grid gap-3">
                     @if ($canChange)
-                        <button type="button" wire:click="startReschedule" class="press flex h-12 items-center justify-center rounded-xl font-medium ring-1 ring-slate-200 hover:bg-slate-50">Cambiar la hora</button>
-                        <button type="button" wire:click="cancel" wire:confirm="¿Seguro que desea cancelar? El horario quedará libre para otra persona." class="press flex h-12 items-center justify-center rounded-xl font-medium text-rose-700 hover:bg-rose-50">{{ $a->status === AppointmentStatus::Pending ? 'Retirar mi solicitud' : 'Cancelar mi cita' }}</button>
+                        @unless ($isStay)
+                            <button type="button" wire:click="startReschedule" class="press flex h-12 items-center justify-center rounded-xl font-medium ring-1 ring-slate-200 hover:bg-slate-50">Cambiar la hora</button>
+                        @endunless
+                        <button type="button" wire:click="cancel" wire:confirm="¿Seguro que desea cancelar? El horario quedará libre para otra persona." class="press flex h-12 items-center justify-center rounded-xl font-medium text-rose-700 hover:bg-rose-50">{{ $a->status === AppointmentStatus::Pending ? 'Retirar mi solicitud' : 'Cancelar mi '.$mode->bookingNoun() }}</button>
                     @else
                         <p class="text-sm text-slate-600">Para cambios con menos de {{ $business->setting('cancellation_notice_hours', 4) }} horas de anticipación, escríbanos por WhatsApp.</p>
                     @endif

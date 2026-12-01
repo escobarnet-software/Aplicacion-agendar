@@ -3,16 +3,14 @@
 namespace App\Livewire\Booking;
 
 use App\Actions\BookAppointment;
-use App\Actions\LoginClientAccount;
-use App\Actions\RegisterClientAccount;
 use App\Enums\AppointmentSource;
 use App\Enums\BookingMode;
 use App\Exceptions\BusinessReadOnlyException;
 use App\Exceptions\SlotUnavailableException;
+use App\Livewire\Booking\Concerns\ClientAccountForm;
 use App\Models\Appointment;
 use App\Models\BookingSearch;
 use App\Models\Business;
-use App\Models\ClientAccount;
 use App\Models\Customer;
 use App\Models\Service;
 use App\Models\Staff;
@@ -21,7 +19,6 @@ use App\Services\BookingGuard;
 use App\Support\CurrentBusiness;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -34,6 +31,8 @@ use Livewire\Component;
 #[Layout('layouts.booking')]
 class BookingPage extends Component
 {
+    use ClientAccountForm;
+
     #[Locked]
     public int $businessId;
 
@@ -53,27 +52,6 @@ class BookingPage extends Component
     public ?string $date = null;
 
     public ?string $chosenSlot = null;
-
-    public string $name = '';
-
-    public string $phone = '';
-
-    public string $email = '';
-
-    public bool $consent = true;
-
-    /** register | login: formulario de cuenta en el paso de datos */
-    public string $authMode = 'register';
-
-    public string $dui = '';
-
-    public string $password = '';
-
-    public string $password_confirmation = '';
-
-    public string $loginEmail = '';
-
-    public string $loginPassword = '';
 
     public string $notes = '';
 
@@ -317,50 +295,6 @@ class BookingPage extends Component
             'service' => $tables ? 'party' : 'service',
             default => $tables ? 'party' : 'service',
         };
-    }
-
-    #[Computed]
-    public function client(): ?ClientAccount
-    {
-        return Auth::guard('client')->user();
-    }
-
-    public function registerClient(RegisterClientAccount $register): void
-    {
-        if (RateLimiter::tooManyAttempts('client-register:'.request()->ip(), 5)) {
-            $this->addError('email', 'Demasiados intentos. Espere unos minutos.');
-
-            return;
-        }
-        RateLimiter::hit('client-register:'.request()->ip(), 600);
-
-        $register->handle([
-            'name' => $this->name, 'dui' => $this->dui, 'phone' => $this->phone, 'email' => $this->email,
-            'password' => $this->password, 'password_confirmation' => $this->password_confirmation,
-        ]);
-
-        $this->reset('password', 'password_confirmation');
-        unset($this->client);
-    }
-
-    /** Entra con teléfono o DUI ($loginEmail guarda ese dato por compatibilidad). */
-    public function loginClient(LoginClientAccount $login): void
-    {
-        if ($error = $login->handle($this->loginEmail, $this->loginPassword)) {
-            $this->addError('loginEmail', $error);
-            $this->reset('loginPassword');
-
-            return;
-        }
-
-        $this->reset('loginPassword');
-        unset($this->client);
-    }
-
-    public function logoutClient(): void
-    {
-        Auth::guard('client')->logout();
-        unset($this->client);
     }
 
     public function book(BookAppointment $booking): void

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AppointmentStatus;
+use App\Enums\BusinessType;
 use App\Enums\UserRole;
 use App\Filament\App\Resources\Appointments\Pages\CreateAppointment;
 use App\Models\Appointment;
@@ -92,4 +93,22 @@ it('sin hora elegida avisa con un mensaje claro', function () {
         ->fillForm(['customer_id' => $this->customer->id, 'service_id' => $this->service->id, 'date' => '2026-12-08'])
         ->call('create')
         ->assertHasFormErrors(['slot' => 'required']);
+});
+
+it('un hotel crea una reserva desde el panel con entrada y salida', function () {
+    $h = business(['type' => BusinessType::Hotel]);
+    $room = staffMember($h, [], [], ['name' => 'Hab. 101', 'capacity' => 2]);
+    $type = service($h, 30, 0, [$room], ['name' => 'Doble', 'price' => 50]);
+    $guest = Customer::withoutGlobalScopes()->create(['business_id' => $h->id, 'name' => 'Luis Pérez', 'phone' => '+50371112233']);
+    $this->business = $h;
+    asTenant($h);
+    inPanel($this, user($h));
+
+    Livewire::test(CreateAppointment::class)
+        ->fillForm(['customer_id' => $guest->id, 'service_id' => $type->id, 'checkin' => '2026-12-20', 'checkout' => '2026-12-22', 'guests' => 2])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $a = Appointment::withoutGlobalScopes()->where('business_id', $h->id)->sole();
+    expect($a->status)->toBe(AppointmentStatus::Confirmed)->and((float) $a->price)->toBe(100.0)->and($a->staff_id)->toBe($room->id);
 });
