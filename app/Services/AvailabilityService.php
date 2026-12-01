@@ -181,6 +181,43 @@ class AvailabilityService
     }
 
     /**
+     * Para citas que el negocio pone fuera del horario normal: solo revisa que no choque
+     * con otra cita ni con una ausencia. Devuelve el motivo si no se puede, o null.
+     */
+    public function conflictOutsideHours(Staff $staff, Service $service, CarbonInterface $start, ?int $ignoreAppointmentId = null): ?string
+    {
+        $business = $staff->business()->withoutGlobalScopes()->first();
+        $localStart = CarbonImmutable::instance($start)->setTimezone($business->timezone);
+        $day = $localStart->startOfDay();
+        $s = $localStart->getTimestamp();
+        $e = $s + ($service->durationFor($staff) + $service->buffer_minutes) * 60;
+
+        if (! $service->staff()->where('staff.id', $staff->id)->exists()) {
+            return "{$staff->name} no tiene asignado el servicio «{$service->name}». Asígnelo en Servicios o elija otro profesional.";
+        }
+
+        $this->forget($staff, $day);
+        $ctx = $this->dayContext($business, $staff, $day, $ignoreAppointmentId);
+
+        if ($this->overlapsAny($s, $e, $ctx['busy'])) {
+            return "{$staff->name} ya tiene otra cita que choca con esa hora. Elija otra hora.";
+        }
+
+        $off = TimeOff::withoutGlobalScopes()
+            ->where('business_id', $business->id)
+            ->where(fn ($q) => $q->where('staff_id', $staff->id)->orWhereNull('staff_id'))
+            ->where('starts_at', '<', CarbonImmutable::createFromTimestamp($e))
+            ->where('ends_at', '>', CarbonImmutable::createFromTimestamp($s))
+            ->first();
+
+        if ($off) {
+            return 'A esa hora hay una ausencia registrada ('.($off->reason?->getLabel() ?? 'feriado o permiso').'). Quítela en «Feriados y ausencias» si de verdad va a atender.';
+        }
+
+        return null;
+    }
+
+    /**
      * Ventanas libres y bloques ocupados de un profesional en un día.
      *
      * @return array{free: array<int, array{0:int,1:int}>, busy: array<int, array{0:int,1:int}>}

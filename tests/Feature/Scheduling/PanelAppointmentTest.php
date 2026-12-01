@@ -1,0 +1,95 @@
+<?php
+
+use App\Enums\AppointmentStatus;
+use App\Enums\UserRole;
+use App\Filament\App\Resources\Appointments\Pages\CreateAppointment;
+use App\Models\Appointment;
+use App\Models\Customer;
+use Filament\Facades\Filament;
+use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
+
+beforeEach(function () {
+    Queue::fake();
+    $this->business = business();
+    $this->staff = staffMember($this->business); // lun-sáb 8:00-17:00
+    $this->service = service($this->business, 30, 0, [$this->staff]);
+    $this->customer = Customer::withoutGlobalScopes()->create(['business_id' => $this->business->id, 'name' => 'Rosa Martínez', 'phone' => '+50371234567']);
+    asTenant($this->business);
+});
+
+function inPanel($test, $user): void
+{
+    $test->actingAs($user);
+    Filament::setCurrentPanel('app');
+    Filament::setTenant($test->business);
+}
+
+it('el dueño crea una cita en un horario libre y queda confirmada', function () {
+    inPanel($this, user($this->business));
+
+    Livewire::test(CreateAppointment::class)
+        ->fillForm(['customer_id' => $this->customer->id, 'service_id' => $this->service->id, 'date' => '2026-12-08', 'slot' => '10:00|'.$this->staff->id])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $a = Appointment::withoutGlobalScopes()->sole();
+    expect($a->status)->toBe(AppointmentStatus::Confirmed)
+        ->and($a->localStart()->format('Y-m-d H:i'))->toBe('2026-12-08 10:00');
+});
+
+it('el profesional crea citas en su propia agenda', function () {
+    $pro = user($this->business, UserRole::Professional);
+    $this->staff->update(['user_id' => $pro->id]);
+    inPanel($this, $pro);
+
+    Livewire::test(CreateAppointment::class)
+        ->assertSchemaStateSet(['staff_id' => $this->staff->id])
+        ->fillForm(['customer_id' => $this->customer->id, 'service_id' => $this->service->id, 'date' => '2026-12-08', 'slot' => '11:00|'.$this->staff->id])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Appointment::withoutGlobalScopes()->sole()->staff_id)->toBe($this->staff->id);
+});
+
+it('al tocar una hora en la agenda, esa hora se conserva al elegir el servicio', function () {
+    inPanel($this, user($this->business));
+
+    Livewire::withQueryParams(['fecha' => '2026-12-08', 'hora' => '09:30', 'profesional' => $this->staff->id])
+        ->test(CreateAppointment::class)
+        ->fillForm(['service_id' => $this->service->id])
+        ->assertSchemaStateSet(['slot' => '09:30|'.$this->staff->id]);
+});
+
+it('el negocio puede poner una cita fuera del horario normal («Otra hora»)', function () {
+    inPanel($this, user($this->business));
+
+    Livewire::test(CreateAppointment::class)
+        ->fillForm(['customer_id' => $this->customer->id, 'service_id' => $this->service->id, 'staff_id' => $this->staff->id,
+            'date' => '2026-12-08', 'mode' => 'manual', 'manual_time' => '19:00'])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Appointment::withoutGlobalScopes()->sole()->localStart()->format('H:i'))->toBe('19:00');
+});
+
+it('«Otra hora» igual impide que choque con otra cita y explica por qué', function () {
+    inPanel($this, user($this->business));
+    $fill = ['customer_id' => $this->customer->id, 'service_id' => $this->service->id, 'staff_id' => $this->staff->id,
+        'date' => '2026-12-08', 'mode' => 'manual', 'manual_time' => '19:00'];
+
+    Livewire::test(CreateAppointment::class)->fillForm($fill)->call('create');
+    Livewire::test(CreateAppointment::class)->fillForm(array_merge($fill, ['manual_time' => '19:15']))->call('create')
+        ->assertNotified('No se pudo crear la cita');
+
+    expect(Appointment::withoutGlobalScopes()->count())->toBe(1);
+});
+
+it('sin hora elegida avisa con un mensaje claro', function () {
+    inPanel($this, user($this->business));
+
+    Livewire::test(CreateAppointment::class)
+        ->fillForm(['customer_id' => $this->customer->id, 'service_id' => $this->service->id, 'date' => '2026-12-08'])
+        ->call('create')
+        ->assertHasFormErrors(['slot' => 'required']);
+});

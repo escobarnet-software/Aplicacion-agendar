@@ -41,6 +41,7 @@ class BookAppointment
         ?string $notes = null,
         ?User $createdBy = null,
         ?Customer $customer = null,
+        bool $outsideHours = false,
     ): Appointment {
         if (! $business->isWritable()) {
             throw new BusinessReadOnlyException;
@@ -55,11 +56,16 @@ class BookAppointment
         }
 
         try {
-            $appointment = DB::transaction(function () use ($business, $service, $staff, $start, $customerData, $source, $notes, $createdBy, $customer, $enforceRules, $byBusiness) {
+            $appointment = DB::transaction(function () use ($business, $service, $staff, $start, $customerData, $source, $notes, $createdBy, $customer, $enforceRules, $byBusiness, $outsideHours) {
                 // Bloqueo de la fila del profesional: serializa reservas concurrentes.
                 Staff::withoutGlobalScopes()->whereKey($staff->id)->lockForUpdate()->first();
 
-                if (! $this->availability->isAvailable($staff, $service, $start, null, $enforceRules)) {
+                // El negocio puede poner una cita fuera del horario normal (solo se evitan choques).
+                if ($outsideHours && $byBusiness) {
+                    if ($reason = $this->availability->conflictOutsideHours($staff, $service, $start)) {
+                        throw new SlotUnavailableException($reason);
+                    }
+                } elseif (! $this->availability->isAvailable($staff, $service, $start, null, $enforceRules)) {
                     throw SlotUnavailableException::taken();
                 }
 

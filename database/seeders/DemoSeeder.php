@@ -336,6 +336,8 @@ class DemoSeeder extends Seeder
                         $isPast = $finish->isPast();
                         $withReminder = $customer->whatsapp_consent_at !== null && $d >= -$remindersSince && $business->whatsappAccount()->withoutGlobalScopes()->exists();
                         [$status, $confirmedVia] = $this->statusFor($isPast, $withReminder, $d);
+                        // «whatsapp» = el cliente respondió «Sí asistiré»; la cita la confirmó el negocio.
+                        $acknowledged = $confirmedVia === 'whatsapp';
 
                         $createdAt = $cursor->subDays(mt_rand(1, 10))->setTime(mt_rand(7, 20), mt_rand(0, 59));
                         if ($createdAt->isFuture()) {
@@ -351,10 +353,11 @@ class DemoSeeder extends Seeder
                             'ends_at' => $finish,
                             'blocked_until' => $finish->addMinutes($service->buffer_minutes),
                             'status' => $status,
-                            'source' => mt_rand(0, 9) < 6 ? AppointmentSource::PublicPage : AppointmentSource::Panel,
+                            'source' => $status === AppointmentStatus::Pending || mt_rand(0, 9) < 6 ? AppointmentSource::PublicPage : AppointmentSource::Panel,
                             'price' => $service->price,
-                            'confirmed_at' => $confirmedVia ? $cursor->subHours(mt_rand(14, 23)) : null,
-                            'confirmed_via' => $confirmedVia,
+                            'confirmed_at' => $status === AppointmentStatus::Pending ? null : $createdAt->addHours(mt_rand(1, 6)),
+                            'confirmed_via' => $status === AppointmentStatus::Pending ? null : 'panel',
+                            'attendance_ack_at' => $acknowledged ? $cursor->subHours(mt_rand(14, 23)) : null,
                             'cancelled_at' => $status === AppointmentStatus::Cancelled ? $cursor->subHours(mt_rand(5, 20)) : null,
                             'cancelled_via' => $status === AppointmentStatus::Cancelled ? ($withReminder ? 'whatsapp' : 'panel') : null,
                             'reminder_24h_sent_at' => $withReminder && $d <= 1 ? $cursor->subDay() : null,
@@ -409,7 +412,8 @@ class DemoSeeder extends Seeder
             return [AppointmentStatus::Cancelled, null];
         }
 
-        return [$r <= 20 ? AppointmentStatus::Confirmed : AppointmentStatus::Pending, $r <= 20 ? 'panel' : null];
+        // Unas pocas solicitudes nuevas esperan que el negocio las confirme; el resto ya está confirmado.
+        return $r >= 93 ? [AppointmentStatus::Pending, null] : [AppointmentStatus::Confirmed, 'panel'];
     }
 
     protected function messageLogs(Business $business, Appointment $a, CarbonImmutable $createdAt, CarbonImmutable $start, ?string $confirmedVia, AppointmentStatus $status, float $cost, string $period): int
