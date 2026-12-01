@@ -28,6 +28,10 @@ return new class extends Migration
             $table->timestamp('attendance_ack_at')->nullable()->after('confirmed_via');
         });
 
+        // Regla nueva: lo que crea el negocio ya está confirmado. Solo siguen pendientes las solicitudes en línea.
+        DB::table('appointments')->where('status', 'pendiente')->where('source', 'panel')
+            ->update(['status' => 'confirmada', 'confirmed_at' => DB::raw('created_at'), 'confirmed_via' => 'panel']);
+
         // Bloqueo de clientes que reservan y no llegan.
         Schema::table('customers', function (Blueprint $table) {
             $table->timestamp('blocked_at')->nullable();

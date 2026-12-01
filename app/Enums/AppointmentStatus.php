@@ -16,7 +16,7 @@ enum AppointmentStatus: string implements HasColor, HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::Pending => 'Pendiente',
+            self::Pending => 'Por confirmar',
             self::Confirmed => 'Confirmada',
             self::Cancelled => 'Cancelada',
             self::Completed => 'Completada',

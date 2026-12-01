@@ -49,6 +49,27 @@ Los clientes reservan en línea las 24 horas y reciben recordatorios por WhatsAp
 
 Es una demo: el plan gratis se duerme tras 15 minutos sin uso (la primera visita tarda unos 50 segundos en despertar), la base de datos gratis vence a los 30 días y WhatsApp está en modo simulado (`WHATSAPP_FAKE=true`).
 
+## Flujo de una cita y reglas contra reservas a lo loco
+
+1. **El cliente pide** la cita en la app (`/mi`) o en la página del negocio → queda **«Esperando confirmación»** (en el panel: *Por confirmar*). Recibe por WhatsApp «Solicitud recibida».
+2. **El negocio confirma o rechaza** en *Lista de citas → Por confirmar*. Al confirmar, el cliente recibe «Su cita fue confirmada». **El cliente nunca puede confirmar.**
+3. Un día antes llega el recordatorio con **«Sí asistiré» / «Cancelar»**. «Sí asistiré» no cambia el estado: solo avisa al negocio que el cliente viene.
+4. Lo que crea el negocio (*Nueva cita* o tocando la agenda) nace confirmado. Con **«Otra hora»** puede atender fuera del horario normal; igual se evitan choques.
+
+El cliente entra con **su teléfono o su DUI** y su contraseña (el correo es opcional).
+
+| Regla | Para qué sirve | Dónde se cambia |
+| --- | --- | --- |
+| Cuenta con DUI válido (dígito verificador) y un DUI = una cuenta, un teléfono = una cuenta | Nadie crea cuentas falsas en serie | — |
+| Máximo de citas activas por cliente en cada negocio (3 por defecto) | Nadie aparta media agenda | Configuración → Reservas |
+| Una cita por día en el mismo negocio | Evita apartar varias horas «por si acaso» | — |
+| Máximo 3 solicitudes sin confirmar en total y 5 solicitudes por día | Frena a quien pide en todos lados | `App\Services\BookingGuard` |
+| Pausa de 7 días a quien cancela 4 citas en 30 días | Frena a quien aparta y suelta horarios | `App\Services\BookingGuard` |
+| Bloqueo automático tras N inasistencias (3 por defecto) y bloqueo manual | El negocio deja de recibir a quien no llega | Configuración → Reservas; Clientes → Bloquear |
+| 5 claves malas = 5 minutos de espera (por cuenta y por IP) | Nadie adivina contraseñas | `App\Actions\LoginClientAccount` |
+| Trampa anti-robots (campo oculto + tiempo mínimo) y límite de envíos por IP | Bloquea bots | `BookingPage::book()` |
+| Candado de base de datos (`appointments_no_overlap`) | Dos personas nunca obtienen la misma hora | Migración de citas |
+
 ## App de Android para clientes
 
 La app de teléfono es **solo para clientes** (buscar negocio, reservar, ver y cancelar citas). El panel del negocio y la administración siguen en la web.

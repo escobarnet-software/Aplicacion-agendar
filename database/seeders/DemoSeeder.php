@@ -381,6 +381,10 @@ class DemoSeeder extends Seeder
         if ($sentThisMonth > 0) {
             MessageUsage::create(['business_id' => $business->id, 'period' => $period, 'sent' => $sentThisMonth]);
         }
+
+        // Clientes que faltaron 3 veces o más quedan bloqueados para reservar en línea (como en la vida real).
+        Customer::withoutGlobalScopes()->where('business_id', $business->id)->whereNull('client_account_id')->where('no_show_count', '>=', 3)
+            ->update(['blocked_at' => now(), 'block_reason' => 'No asistió 3 veces sin avisar']);
     }
 
     /** @return array{0: AppointmentStatus, 1: ?string} */

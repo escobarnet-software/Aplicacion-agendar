@@ -250,6 +250,7 @@ class BusinessImporter
             str_contains($v, 'cancel') => AppointmentStatus::Cancelled,
             str_contains($v, 'no asist') || str_contains($v, 'falt') => AppointmentStatus::NoShow,
             str_contains($v, 'complet') || str_contains($v, 'atend') => AppointmentStatus::Completed,
+            str_contains($v, 'por confirmar') || str_contains($v, 'pendient') || str_contains($v, 'esperando') => AppointmentStatus::Pending,
             str_contains($v, 'confirm') => AppointmentStatus::Confirmed,
             $v === '' && $start->isPast() => AppointmentStatus::Completed,
             default => AppointmentStatus::Pending,
