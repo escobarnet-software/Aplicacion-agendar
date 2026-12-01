@@ -47,13 +47,15 @@ class BookAppointment
         }
 
         $enforceRules = $source === AppointmentSource::PublicPage;
+        // El cliente solo envía una solicitud (pendiente); lo que crea el negocio ya nace confirmado.
+        $byBusiness = $source !== AppointmentSource::PublicPage;
 
         if ($staff === null) {
             $staff = $this->pickStaff($business, $service, $start, $enforceRules);
         }
 
         try {
-            $appointment = DB::transaction(function () use ($business, $service, $staff, $start, $customerData, $source, $notes, $createdBy, $customer, $enforceRules) {
+            $appointment = DB::transaction(function () use ($business, $service, $staff, $start, $customerData, $source, $notes, $createdBy, $customer, $enforceRules, $byBusiness) {
                 // Bloqueo de la fila del profesional: serializa reservas concurrentes.
                 Staff::withoutGlobalScopes()->whereKey($staff->id)->lockForUpdate()->first();
 
@@ -73,7 +75,9 @@ class BookAppointment
                     'starts_at' => $start,
                     'ends_at' => $end,
                     'blocked_until' => $end->copy()->addMinutes($service->buffer_minutes),
-                    'status' => AppointmentStatus::Pending,
+                    'status' => $byBusiness ? AppointmentStatus::Confirmed : AppointmentStatus::Pending,
+                    'confirmed_at' => $byBusiness ? now() : null,
+                    'confirmed_via' => $byBusiness ? 'panel' : null,
                     'source' => $source,
                     'price' => $service->priceFor($staff),
                     'notes' => $notes,
@@ -89,7 +93,7 @@ class BookAppointment
             throw $e;
         }
 
-        SendAppointmentMessage::dispatch($appointment->id, MessageTemplate::BookingConfirmation)->afterCommit();
+        SendAppointmentMessage::dispatch($appointment->id, $byBusiness ? MessageTemplate::BookingConfirmation : MessageTemplate::BookingRequest)->afterCommit();
 
         if ($source === AppointmentSource::PublicPage) {
             $this->notifyTeam($business, $appointment);

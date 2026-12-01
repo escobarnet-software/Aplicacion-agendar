@@ -72,6 +72,8 @@ class AgendaCalendar extends CalendarWidget
             'slotDuration' => '00:15:00',
             'slotLabelInterval' => '01:00',
             'scrollTime' => now(Filament::getTenant()->timezone)->subHour()->format('H:00:00'),
+            // Abre en el día local del negocio (de noche, en UTC ya sería «mañana»).
+            'date' => now(Filament::getTenant()->timezone)->toDateString(),
             'nowIndicator' => true,
             'allDaySlot' => false,
             'height' => 'auto',
@@ -114,6 +116,7 @@ class AgendaCalendar extends CalendarWidget
     protected function toEvent(Appointment $a): CalendarEvent
     {
         $icon = match ($a->status) {
+            AppointmentStatus::Pending => 'POR CONFIRMAR · ',
             AppointmentStatus::Confirmed => '✓ ',
             AppointmentStatus::Completed => '● ',
             AppointmentStatus::NoShow => '✕ ',
@@ -131,7 +134,7 @@ class AgendaCalendar extends CalendarWidget
             ->textColor('#ffffff')
             ->editable($a->status->isActive() && $a->starts_at->isFuture())
             ->styles([
-                'opacity: 0.85' => $a->status === AppointmentStatus::Pending,
+                'opacity: 0.8; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.18) 0 6px, transparent 6px 12px)' => $a->status === AppointmentStatus::Pending,
                 'border-left: 3px solid rgba(0,0,0,.25)' => true,
             ])
             ->extendedProp('estado', $a->status->getLabel());

@@ -79,17 +79,31 @@ it('rechaza eventos sin firma o con firma inválida', function () {
     expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::Pending);
 });
 
-it('confirma la cita cuando el cliente toca Confirmar y le responde', function () {
+it('el botón «Sí asistiré» no confirma una solicitud: eso lo hace el negocio', function () {
     Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.REPLY']]])]);
 
     postWebhook($this, webhookPayload('111222333444555', buttonReply('CONFIRMAR:'.$this->appointment->public_token)))->assertOk();
 
     $fresh = $this->appointment->fresh();
-    expect($fresh->status)->toBe(AppointmentStatus::Confirmed)
-        ->and($fresh->confirmed_via)->toBe('whatsapp')
+    expect($fresh->status)->toBe(AppointmentStatus::Pending)
+        ->and($fresh->attendance_ack_at)->toBeNull()
         ->and(MessageLog::withoutGlobalScopes()->where('direction', 'in')->count())->toBe(1);
 
-    Http::assertSent(fn ($r) => $r['type'] === 'text' && str_contains($r['text']['body'], 'confirmada'));
+    Http::assertSent(fn ($r) => $r['type'] === 'text' && str_contains($r['text']['body'], 'pendiente'));
+});
+
+it('en una cita confirmada, «Sí asistiré» solo registra que el cliente viene', function () {
+    Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.REPLY']]])]);
+    $this->appointment->forceFill(['status' => AppointmentStatus::Confirmed, 'confirmed_via' => 'panel'])->save();
+
+    postWebhook($this, webhookPayload('111222333444555', buttonReply('CONFIRMAR:'.$this->appointment->public_token)))->assertOk();
+
+    $fresh = $this->appointment->fresh();
+    expect($fresh->status)->toBe(AppointmentStatus::Confirmed)
+        ->and($fresh->confirmed_via)->toBe('panel')
+        ->and($fresh->attendance_ack_at)->not->toBeNull();
+
+    Http::assertSent(fn ($r) => $r['type'] === 'text' && str_contains($r['text']['body'], 'sí asistirá'));
 });
 
 it('cancela la cita y libera el horario cuando el cliente toca Cancelar', function () {
@@ -126,9 +140,9 @@ it('acepta la firma con el secreto de la app propia del negocio', function () {
     Http::fake();
     $this->account->update(['app_secret' => 'secreto-del-negocio']);
 
-    postWebhook($this, webhookPayload('111222333444555', buttonReply('CONFIRMAR:'.$this->appointment->public_token)), 'secreto-del-negocio')->assertOk();
+    postWebhook($this, webhookPayload('111222333444555', buttonReply('CANCELAR:'.$this->appointment->public_token)), 'secreto-del-negocio')->assertOk();
 
-    expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::Confirmed);
+    expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::Cancelled);
 });
 
 it('actualiza los estados de entrega sin retroceder', function () {
@@ -239,9 +253,18 @@ it('respeta el límite de mensajes del plan y avisa al 80 % y al 100 %', functio
 
 // ---- Recordatorios programados ----
 
-it('encola el recordatorio de 24 horas una sola vez', function () {
+it('no recuerda solicitudes que el negocio todavía no confirma', function () {
     Queue::fake();
     $this->appointment->forceFill(['created_at' => now()->subDays(2)])->save();
+    $this->travelTo(sv('2026-12-07 10:00'));
+
+    $this->artisan('recordatorios:enviar');
+    Queue::assertNothingPushed();
+});
+
+it('encola el recordatorio de 24 horas una sola vez', function () {
+    Queue::fake();
+    $this->appointment->forceFill(['created_at' => now()->subDays(2), 'status' => AppointmentStatus::Confirmed])->save();
     $this->travelTo(sv('2026-12-07 10:00')); // 23 h antes
 
     $this->artisan('recordatorios:enviar')->assertSuccessful();
@@ -267,7 +290,7 @@ it('no recuerda citas canceladas ni recién reservadas', function () {
 
 it('envía el recordatorio de 2 horas solo si el negocio lo tiene activo', function () {
     Queue::fake();
-    $this->appointment->forceFill(['created_at' => now()->subDays(2), 'reminder_24h_sent_at' => now()])->save();
+    $this->appointment->forceFill(['created_at' => now()->subDays(2), 'reminder_24h_sent_at' => now(), 'status' => AppointmentStatus::Confirmed])->save();
     $this->travelTo(sv('2026-12-08 07:30'));
     $this->business->update(['settings' => ['reminder_2h_enabled' => false]]);
 

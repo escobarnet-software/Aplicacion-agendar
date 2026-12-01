@@ -28,7 +28,7 @@ class BusinessStats extends StatsOverviewWidget
 
         return [
             Stat::make('Citas este mes', number_format($s['total']))
-                ->description($s['confirmed_by_whatsapp'].' confirmadas por WhatsApp')
+                ->description($s['confirmed_by_whatsapp'].' dijeron «Sí asistiré» por WhatsApp')
                 ->icon('heroicon-o-calendar-days'),
             Stat::make('Inasistencia este mes', $pct($s['no_show_rate']))
                 ->description($s['no_shows'].' de '.$s['finished'].' citas ya atendidas')

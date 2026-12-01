@@ -22,7 +22,7 @@ class Appointment extends Model
 
     protected $fillable = [
         'business_id', 'customer_id', 'staff_id', 'service_id', 'starts_at', 'ends_at', 'blocked_until',
-        'status', 'source', 'price', 'notes', 'public_token', 'confirmed_at', 'confirmed_via',
+        'status', 'source', 'price', 'notes', 'public_token', 'confirmed_at', 'confirmed_via', 'attendance_ack_at',
         'cancelled_at', 'cancelled_via', 'cancel_reason', 'reminder_24h_sent_at', 'reminder_2h_sent_at',
         'created_by',
     ];
@@ -37,6 +37,7 @@ class Appointment extends Model
             'source' => AppointmentSource::class,
             'price' => 'decimal:2',
             'confirmed_at' => 'datetime',
+            'attendance_ack_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'reminder_24h_sent_at' => 'datetime',
             'reminder_2h_sent_at' => 'datetime',

@@ -18,7 +18,7 @@
             </div>
             <dl class="grid shrink-0 grid-cols-2 gap-6 text-white">
                 <div>
-                    <dt class="text-sm text-white/80">Confirmadas por WhatsApp</dt>
+                    <dt class="text-sm text-white/80">Dijeron «Sí asistiré»</dt>
                     <dd class="mt-1 text-2xl font-semibold tabular-nums">{{ $summary['confirmed_by_whatsapp'] }}</dd>
                 </div>
                 <div>

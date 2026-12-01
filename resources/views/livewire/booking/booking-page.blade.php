@@ -41,17 +41,17 @@
     @elseif ($step === 'done' && $this->booked)
         @php($a = $this->booked)
         <section class="enter mt-8 rounded-3xl bg-white p-6 ring-1 ring-black/5 sm:p-8" aria-live="polite">
-            <span class="flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600" aria-hidden="true">
-                <svg class="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+            <span class="flex size-12 items-center justify-center rounded-full bg-amber-50 text-amber-600" aria-hidden="true">
+                <svg class="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
             </span>
-            <h2 class="mt-5 text-2xl font-semibold tracking-tight">¡Su cita quedó reservada!</h2>
-            <p class="mt-2 text-slate-600">
-                @if ($a->customer->hasWhatsappConsent())
-                    Le enviamos la confirmación por WhatsApp al {{ Phone::display($a->customer->phone) }}. Un día antes le recordaremos su cita.
-                @else
-                    Guarde este enlace para cancelar o cambiar la hora si lo necesita.
-                @endif
-            </p>
+            <h2 class="mt-5 text-2xl font-semibold tracking-tight">Solicitud enviada</h2>
+            <p class="mt-2 text-slate-600">{{ $business->name }} recibió su solicitud. <strong class="font-medium text-ink">Todavía no es una cita confirmada:</strong> el negocio la revisará y la confirmará.</p>
+            <ol class="mt-5 grid gap-2.5 text-[15px] text-slate-700">
+                <li class="flex gap-3"><span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[13px] font-semibold text-emerald-800">1</span>Usted envió la solicitud (listo).</li>
+                <li class="flex gap-3"><span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-amber-100 text-[13px] font-semibold text-amber-900">2</span>El negocio la confirma. @if ($a->customer->hasWhatsappConsent()) Le avisamos por WhatsApp al {{ Phone::display($a->customer->phone) }}. @else Revise el estado en «Mis citas». @endif</li>
+                <li class="flex gap-3"><span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[13px] font-semibold text-slate-700">3</span>Un día antes le recordamos su cita.</li>
+            </ol>
+            <div class="mt-5"><x-client-status :status="$a->status" /></div>
             <dl class="mt-6 divide-y divide-slate-100 rounded-2xl bg-slate-50 px-4">
                 <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Servicio</dt><dd class="text-right font-medium">{{ $a->service->name }}</dd></div>
                 <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Con</dt><dd class="text-right font-medium">{{ $a->staff->name }}</dd></div>
@@ -61,7 +61,7 @@
                 @endif
                 <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Precio</dt><dd class="text-right font-medium tabular-nums">${{ number_format($a->price, 2) }}</dd></div>
             </dl>
-            <a href="{{ $a->manageUrl() }}" class="press brand-bg mt-6 flex h-12 items-center justify-center rounded-xl font-medium">Ver o cambiar mi cita</a>
+            <a href="{{ $a->manageUrl() }}" class="press brand-bg mt-6 flex h-12 items-center justify-center rounded-xl font-medium">Ver mi solicitud</a>
             <a href="{{ route('client.appointments') }}" class="press mt-3 flex h-12 items-center justify-center rounded-xl font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">Ir a mis citas</a>
             <a href="{{ route('booking.show', $business->slug) }}" class="press mt-3 flex h-12 items-center justify-center rounded-xl font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">Reservar otra cita</a>
         </section>
@@ -210,6 +210,8 @@
                         <button type="button" wire:click="logoutClient" class="press h-11 shrink-0 rounded-lg px-3 text-sm text-slate-600 hover:text-ink">No soy yo</button>
                     </div>
 
+                    <p class="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm leading-relaxed text-slate-700">Al enviar, el negocio recibe su solicitud y la confirma. Mientras tanto, el horario queda apartado para usted.</p>
+
                     <form wire:submit="book" class="mt-4 grid gap-4" novalidate>
                         <div>
                             <label for="notes" class="mb-1.5 block text-sm font-medium">Comentario <span class="font-normal text-slate-600">(opcional)</span></label>
@@ -223,12 +225,12 @@
 
                         <label class="flex cursor-pointer items-start gap-3 rounded-xl p-1">
                             <input type="checkbox" wire:model="consent" class="mt-0.5 size-5 shrink-0 rounded accent-[var(--brand)]">
-                            <span class="text-sm leading-relaxed text-slate-700">Acepto recibir la confirmación y recordatorios de esta cita por WhatsApp. <a href="{{ route('legal.privacy') }}" target="_blank" class="underline underline-offset-2">Privacidad</a></span>
+                            <span class="text-sm leading-relaxed text-slate-700">Acepto que me avisen por WhatsApp cuando confirmen mi cita y me recuerden la hora. <a href="{{ route('legal.privacy') }}" target="_blank" class="underline underline-offset-2">Privacidad</a></span>
                         </label>
 
                         <button type="submit" class="press brand-bg flex h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-medium disabled:opacity-60" wire:loading.attr="disabled" wire:target="book">
-                            <span wire:loading.remove wire:target="book">Confirmar mi cita</span>
-                            <span wire:loading wire:target="book">Reservando…</span>
+                            <span wire:loading.remove wire:target="book">Enviar solicitud de cita</span>
+                            <span wire:loading wire:target="book">Enviando…</span>
                         </button>
                     </form>
                 @else
@@ -247,7 +249,7 @@
                                 ['name', 'Nombre completo (como en su DUI)', 'text', 'name', null],
                                 ['dui', 'DUI', 'text', 'off', '01234567-8'],
                                 ['phone', 'WhatsApp', 'tel', 'tel-national', '7000 0000'],
-                                ['email', 'Correo electrónico', 'email', 'email', null],
+                                ['email', 'Correo (opcional)', 'email', 'email', null],
                                 ['password', 'Contraseña', 'password', 'new-password', null],
                                 ['password_confirmation', 'Repita la contraseña', 'password', 'new-password', null],
                             ] as [$f, $label, $type, $auto, $ph])
@@ -266,8 +268,8 @@
                     @else
                         <form wire:submit="loginClient" class="mt-4 grid gap-4" novalidate>
                             <div>
-                                <label for="loginEmail" class="mb-1.5 block text-sm font-medium">Correo electrónico</label>
-                                <input id="loginEmail" type="email" wire:model="loginEmail" autocomplete="email" class="field" @error('loginEmail') aria-invalid="true" aria-describedby="loginEmail-error" @enderror>
+                                <label for="loginEmail" class="mb-1.5 block text-sm font-medium">Teléfono o DUI</label>
+                                <input id="loginEmail" type="text" wire:model="loginEmail" autocomplete="username" inputmode="numeric" placeholder="7000-0000 o 01234567-8" class="field" @error('loginEmail') aria-invalid="true" aria-describedby="loginEmail-error" @enderror>
                                 @error('loginEmail')<p id="loginEmail-error" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
                             </div>
                             <div>

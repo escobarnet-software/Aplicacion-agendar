@@ -28,7 +28,7 @@
                         <p class="text-2xl font-semibold tabular-nums">{{ $fmtTime($start) }}</p>
                         <p class="mt-1 truncate font-medium">{{ $next->business->name }}</p>
                         <p class="truncate text-[15px] opacity-90">{{ $next->service->name }} · {{ $next->staff->name }}</p>
-                        <span class="mt-3 inline-flex rounded-full bg-white/20 px-3 py-1 text-[13px] font-medium">{{ $next->status->getLabel() }}</span>
+                        <span class="mt-3 inline-flex rounded-full bg-white/20 px-3 py-1 text-[13px] font-medium">{{ $next->status->clientLabel() }}</span>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 border-t border-white/20">

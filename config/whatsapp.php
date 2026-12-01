@@ -18,6 +18,7 @@ return [
 
     // Nombres de las plantillas tal como se aprueban en Meta.
     'templates' => [
+        'solicitud_recibida' => env('WHATSAPP_TPL_REQUEST', 'solicitud_recibida'),
         'confirmacion_reserva' => env('WHATSAPP_TPL_CONFIRMATION', 'confirmacion_reserva'),
         'recordatorio_24h' => env('WHATSAPP_TPL_REMINDER_24H', 'recordatorio_24h'),
         'recordatorio_2h' => env('WHATSAPP_TPL_REMINDER_2H', 'recordatorio_2h'),

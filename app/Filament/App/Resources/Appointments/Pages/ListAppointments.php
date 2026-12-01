@@ -25,9 +25,12 @@ class ListAppointments extends ListRecords
         ];
     }
 
+    /** Si hay solicitudes esperando, se abre esa pestaña primero. */
     public function getDefaultActiveTab(): string|int|null
     {
-        return 'proximas';
+        return AppointmentResource::getEloquentQuery()->where('status', AppointmentStatus::Pending)->where('starts_at', '>=', now())->exists()
+            ? 'por_confirmar'
+            : 'proximas';
     }
 
     public function getTabs(): array
@@ -36,6 +39,11 @@ class ListAppointments extends ListRecords
         $todayStart = now($tz)->startOfDay();
 
         return [
+            'por_confirmar' => Tab::make('Por confirmar')
+                ->icon('heroicon-m-inbox-arrow-down')
+                ->badge(fn () => AppointmentResource::getEloquentQuery()->where('status', AppointmentStatus::Pending)->where('starts_at', '>=', now())->count() ?: null)
+                ->badgeColor('warning')
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', AppointmentStatus::Pending)->where('starts_at', '>=', now())->reorder('starts_at')),
             'en_linea' => Tab::make('Reservas en línea')
                 ->icon('heroicon-m-globe-alt')
                 ->badge(fn () => AppointmentResource::getEloquentQuery()->where('source', AppointmentSource::PublicPage)->where('created_at', '>=', now()->subDay())->count() ?: null)
@@ -45,8 +53,6 @@ class ListAppointments extends ListRecords
                     ->whereIn('status', [AppointmentStatus::Pending, AppointmentStatus::Confirmed])),
             'hoy' => Tab::make('Hoy')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereBetween('starts_at', [$todayStart, $todayStart->copy()->endOfDay()])),
-            'sin_confirmar' => Tab::make('Sin confirmar')
-                ->modifyQueryUsing(fn (Builder $query) => $query->where('starts_at', '>=', now())->where('status', AppointmentStatus::Pending)),
             'por_cerrar' => Tab::make('Por marcar asistencia')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('starts_at', '<', now())
                     ->whereIn('status', [AppointmentStatus::Pending, AppointmentStatus::Confirmed])

@@ -87,7 +87,7 @@ class ReportService
         $total = $inMonth()->where('status', '!=', AppointmentStatus::Cancelled->value)->count();
         $finished = $this->finished($inMonth())->where('starts_at', '<=', now())->count();
         $noShows = $inMonth()->where('status', AppointmentStatus::NoShow->value)->count();
-        $confirmedByWhatsapp = $inMonth()->where('confirmed_via', 'whatsapp')->count();
+        $confirmedByWhatsapp = $inMonth()->whereNotNull('attendance_ack_at')->count();
         $revenue = (float) $inMonth()->whereIn('status', [
             AppointmentStatus::Completed->value, AppointmentStatus::Confirmed->value, AppointmentStatus::Pending->value,
         ])->sum('price');

@@ -52,13 +52,13 @@ class AppointmentActions
     public static function confirm(): Action
     {
         return Action::make('confirm')
-            ->label('Confirmar')
+            ->label('Confirmar cita')
             ->icon(Heroicon::OutlinedCheckCircle)
-            ->color('info')
+            ->color('success')
             ->visible(fn (Appointment $record) => $record->status === AppointmentStatus::Pending && static::canUpdate($record))
             ->action(function (Appointment $record) {
                 app(ConfirmAppointment::class)->handle($record, 'panel');
-                Notification::make()->success()->title('Cita confirmada')->send();
+                Notification::make()->success()->title('Cita confirmada')->body('Le avisamos al cliente por WhatsApp (si lo autorizó).')->send();
             });
     }
 
@@ -95,11 +95,11 @@ class AppointmentActions
     public static function cancel(): Action
     {
         return Action::make('cancel')
-            ->label('Cancelar cita')
+            ->label(fn (Appointment $record) => $record->status === AppointmentStatus::Pending ? 'Rechazar solicitud' : 'Cancelar cita')
             ->icon(Heroicon::OutlinedXCircle)
             ->color('gray')
             ->requiresConfirmation()
-            ->modalHeading('¿Cancelar esta cita?')
+            ->modalHeading(fn (Appointment $record) => $record->status === AppointmentStatus::Pending ? '¿Rechazar esta solicitud?' : '¿Cancelar esta cita?')
             ->modalDescription('El horario quedará libre para otra persona.')
             ->schema([TextInput::make('reason')->label('Motivo (opcional)')->maxLength(200)])
             ->visible(fn (Appointment $record) => $record->status->isActive() && static::canUpdate($record))

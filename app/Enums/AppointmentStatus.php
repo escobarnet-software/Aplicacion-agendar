@@ -35,6 +35,26 @@ enum AppointmentStatus: string implements HasColor, HasLabel
         };
     }
 
+    /** Cómo lo ve el cliente: deja claro que solo el negocio confirma. */
+    public function clientLabel(): string
+    {
+        return match ($this) {
+            self::Pending => 'Esperando confirmación',
+            self::Confirmed => 'Confirmada por el negocio',
+            default => $this->getLabel(),
+        };
+    }
+
+    public function clientHint(): ?string
+    {
+        return match ($this) {
+            self::Pending => 'Su solicitud llegó al negocio. Todavía no es una cita confirmada: le avisaremos por WhatsApp cuando la confirmen.',
+            self::Confirmed => 'El negocio aceptó su cita. Le enviaremos un recordatorio antes de la hora.',
+            self::Cancelled => 'Esta cita se canceló y el horario quedó libre.',
+            default => null,
+        };
+    }
+
     /** Estados que ocupan el horario del profesional. */
     public static function blocking(): array
     {

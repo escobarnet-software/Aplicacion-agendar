@@ -51,7 +51,8 @@ class DispatchReminders extends Command
         $count = 0;
 
         Appointment::withoutGlobalScopes()
-            ->whereIn('status', [AppointmentStatus::Pending->value, AppointmentStatus::Confirmed->value])
+            // Solo se recuerdan citas que el negocio ya confirmó; una solicitud pendiente no es una cita.
+            ->where('status', AppointmentStatus::Confirmed->value)
             ->whereNull($column)
             ->where('starts_at', '>', $from)
             ->where('starts_at', '<=', $to)

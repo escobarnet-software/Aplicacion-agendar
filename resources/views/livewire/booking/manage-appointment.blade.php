@@ -28,13 +28,8 @@
         <section class="rounded-3xl bg-white p-6 ring-1 ring-black/5">
             <div class="flex items-start justify-between gap-3">
                 <h1 class="text-xl font-semibold tracking-tight">Hola, {{ \Illuminate\Support\Str::before(trim($a->customer->name), ' ') }}</h1>
-                <span @class([
-                    'shrink-0 rounded-full px-3 py-1 text-[13px] font-medium',
-                    'bg-amber-50 text-amber-900' => $a->status === AppointmentStatus::Pending,
-                    'bg-emerald-50 text-emerald-900' => in_array($a->status, [AppointmentStatus::Confirmed, AppointmentStatus::Completed], true),
-                    'bg-slate-100 text-slate-700' => in_array($a->status, [AppointmentStatus::Cancelled, AppointmentStatus::NoShow], true),
-                ])>{{ $a->status->getLabel() }}</span>
             </div>
+            <div class="mt-3"><x-client-status :status="$a->status" hint /></div>
             <dl class="mt-5 divide-y divide-slate-100 rounded-2xl bg-slate-50 px-4">
                 <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Servicio</dt><dd class="text-right font-medium">{{ $a->service->name }}</dd></div>
                 <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Con</dt><dd class="text-right font-medium">{{ $a->staff->name }}</dd></div>
@@ -44,12 +39,9 @@
 
             @if ($a->status->isActive() && ! $rescheduling)
                 <div class="mt-6 grid gap-3">
-                    @if ($a->status === AppointmentStatus::Pending)
-                        <button type="button" wire:click="confirm" class="press brand-bg flex h-12 items-center justify-center rounded-xl font-medium">Confirmar mi asistencia</button>
-                    @endif
                     @if ($canChange)
                         <button type="button" wire:click="startReschedule" class="press flex h-12 items-center justify-center rounded-xl font-medium ring-1 ring-slate-200 hover:bg-slate-50">Cambiar la hora</button>
-                        <button type="button" wire:click="cancel" wire:confirm="¿Seguro que desea cancelar su cita?" class="press flex h-12 items-center justify-center rounded-xl font-medium text-rose-700 hover:bg-rose-50">Cancelar mi cita</button>
+                        <button type="button" wire:click="cancel" wire:confirm="¿Seguro que desea cancelar? El horario quedará libre para otra persona." class="press flex h-12 items-center justify-center rounded-xl font-medium text-rose-700 hover:bg-rose-50">{{ $a->status === AppointmentStatus::Pending ? 'Retirar mi solicitud' : 'Cancelar mi cita' }}</button>
                     @else
                         <p class="text-sm text-slate-600">Para cambios con menos de {{ $business->setting('cancellation_notice_hours', 4) }} horas de anticipación, escríbanos por WhatsApp.</p>
                     @endif

@@ -48,10 +48,12 @@ class RescheduleAppointment
                     'starts_at' => $start,
                     'ends_at' => $end,
                     'blocked_until' => $end->copy()->addMinutes($service->buffer_minutes),
-                    // Cambió la hora: hay que volver a confirmar y a recordar.
-                    'status' => AppointmentStatus::Pending,
-                    'confirmed_at' => null,
-                    'confirmed_via' => null,
+                    // Si la mueve el cliente, vuelve a ser una solicitud que el negocio debe confirmar.
+                    // Si la mueve el negocio, queda confirmada con la nueva hora.
+                    'status' => $enforceBookingRules ? AppointmentStatus::Pending : AppointmentStatus::Confirmed,
+                    'confirmed_at' => $enforceBookingRules ? null : now(),
+                    'confirmed_via' => $enforceBookingRules ? null : 'panel',
+                    'attendance_ack_at' => null,
                     'reminder_24h_sent_at' => null,
                     'reminder_2h_sent_at' => null,
                 ])->save();

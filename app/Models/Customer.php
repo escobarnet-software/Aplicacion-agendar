@@ -17,13 +17,14 @@ class Customer extends Model
     protected $attributes = ['no_show_count' => 0];
 
     protected $fillable = [
-        'business_id', 'client_account_id', 'name', 'phone', 'email', 'notes', 'whatsapp_consent_at', 'no_show_count',
+        'business_id', 'client_account_id', 'name', 'phone', 'email', 'notes', 'whatsapp_consent_at', 'no_show_count', 'blocked_at', 'block_reason',
     ];
 
     protected function casts(): array
     {
         return [
             'whatsapp_consent_at' => 'datetime',
+            'blocked_at' => 'datetime',
             'no_show_count' => 'integer',
         ];
     }

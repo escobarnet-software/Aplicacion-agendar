@@ -1,7 +1,10 @@
 <?php
 
 use App\Actions\BookAppointment;
+use App\Actions\ConfirmAppointment;
 use App\Enums\AppointmentStatus;
+use App\Enums\MessageTemplate;
+use App\Jobs\SendAppointmentMessage;
 use App\Livewire\Booking\BookingPage;
 use App\Livewire\Booking\ManageAppointment;
 use App\Models\Appointment;
@@ -151,15 +154,35 @@ it('muestra reservas pausadas si la suscripción venció', function () {
     $this->get('/r/clinica-prueba')->assertOk()->assertSee('Las reservas en línea están pausadas');
 });
 
-it('el cliente confirma y cancela su cita con su enlace', function () {
+it('la reserva en línea queda como solicitud: el cliente no puede confirmarla', function () {
     bookThrough($this);
     $appointment = Appointment::withoutGlobalScopes()->sole();
 
-    $this->get('/c/'.$appointment->public_token)->assertOk()->assertSee('Confirmar mi asistencia');
+    expect($appointment->status)->toBe(AppointmentStatus::Pending);
+    Queue::assertPushed(SendAppointmentMessage::class, fn ($job) => $job->template === MessageTemplate::BookingRequest);
 
-    Livewire::test(ManageAppointment::class, ['token' => $appointment->public_token])->call('confirm');
+    $this->get('/c/'.$appointment->public_token)->assertOk()
+        ->assertSee('Esperando confirmación')
+        ->assertDontSee('Confirmar mi asistencia');
+
+    expect(method_exists(ManageAppointment::class, 'confirm'))->toBeFalse();
+});
+
+it('solo el negocio confirma, y entonces se avisa al cliente', function () {
+    bookThrough($this);
+    $appointment = Appointment::withoutGlobalScopes()->sole();
+
+    app(ConfirmAppointment::class)->handle($appointment);
+
     expect($appointment->fresh()->status)->toBe(AppointmentStatus::Confirmed)
-        ->and($appointment->fresh()->confirmed_via)->toBe('enlace');
+        ->and($appointment->fresh()->confirmed_via)->toBe('panel');
+    Queue::assertPushed(SendAppointmentMessage::class, fn ($job) => $job->template === MessageTemplate::BookingConfirmation);
+    $this->get('/c/'.$appointment->public_token)->assertSee('Confirmada por el negocio');
+});
+
+it('el cliente retira su solicitud con su enlace', function () {
+    bookThrough($this);
+    $appointment = Appointment::withoutGlobalScopes()->sole();
 
     Livewire::test(ManageAppointment::class, ['token' => $appointment->public_token])->call('cancel');
     expect($appointment->fresh()->status)->toBe(AppointmentStatus::Cancelled);
@@ -205,7 +228,7 @@ it('avisa al dueño en el panel cuando alguien reserva en línea', function () {
     bookThrough($this)->assertSet('step', 'done');
 
     expect($owner->notifications()->count())->toBe(1)
-        ->and($owner->notifications()->first()->data['title'])->toContain('Nueva reserva en línea');
+        ->and($owner->notifications()->first()->data['title'])->toContain('Nueva solicitud de cita');
 
     $this->actingAs($owner)->get('/app/clinica-prueba/citas?tab=en_linea')->assertOk();
 });

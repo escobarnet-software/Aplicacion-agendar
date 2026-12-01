@@ -6,6 +6,7 @@ use Filament\Support\Contracts\HasLabel;
 
 enum MessageTemplate: string implements HasLabel
 {
+    case BookingRequest = 'solicitud_recibida';
     case BookingConfirmation = 'confirmacion_reserva';
     case Reminder24h = 'recordatorio_24h';
     case Reminder2h = 'recordatorio_2h';
@@ -15,7 +16,8 @@ enum MessageTemplate: string implements HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::BookingConfirmation => 'Confirmación de reserva',
+            self::BookingRequest => 'Solicitud recibida',
+            self::BookingConfirmation => 'Cita confirmada por el negocio',
             self::Reminder24h => 'Recordatorio 24 h',
             self::Reminder2h => 'Recordatorio 2 h',
             self::Reply => 'Respuesta automática',

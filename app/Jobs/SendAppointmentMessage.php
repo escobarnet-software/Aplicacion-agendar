@@ -134,7 +134,7 @@ class SendAppointmentMessage implements ShouldQueue
             return 'El cliente no autorizó mensajes por WhatsApp.';
         }
 
-        if ($this->template !== MessageTemplate::BookingConfirmation && ! $appointment->status->isActive()) {
+        if (! in_array($this->template, [MessageTemplate::BookingRequest, MessageTemplate::BookingConfirmation], true) && ! $appointment->status->isActive()) {
             return 'La cita ya no está activa.';
         }
 

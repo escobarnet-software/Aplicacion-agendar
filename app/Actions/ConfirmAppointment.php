@@ -3,11 +3,17 @@
 namespace App\Actions;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\MessageTemplate;
+use App\Jobs\SendAppointmentMessage;
 use App\Models\Appointment;
+use App\Services\AuditLogger;
 
+/**
+ * Solo el negocio confirma una cita (dueño, recepción o el profesional desde el panel).
+ * El cliente nunca la confirma: envía una solicitud y, como mucho, avisa que asistirá.
+ */
 class ConfirmAppointment
 {
-    /** @param  string  $via  panel | whatsapp | enlace */
     public function handle(Appointment $appointment, string $via = 'panel'): Appointment
     {
         if ($appointment->status !== AppointmentStatus::Pending) {
@@ -19,6 +25,10 @@ class ConfirmAppointment
             'confirmed_at' => now(),
             'confirmed_via' => $via,
         ])->save();
+
+        app(AuditLogger::class)->log('cita.confirmada', $appointment, [], $appointment->business);
+
+        SendAppointmentMessage::dispatch($appointment->id, MessageTemplate::BookingConfirmation)->afterCommit();
 
         return $appointment;
     }

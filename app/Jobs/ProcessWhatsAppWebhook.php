@@ -3,7 +3,7 @@
 namespace App\Jobs;
 
 use App\Actions\CancelAppointment;
-use App\Actions\ConfirmAppointment;
+use App\Enums\AppointmentStatus;
 use App\Enums\MessageStatus;
 use App\Enums\MessageTemplate;
 use App\Messaging\AppointmentMessageComposer;
@@ -17,7 +17,7 @@ use App\Support\Phone;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
-/** Procesa estados de entrega y respuestas a los botones Confirmar / Cancelar. */
+/** Procesa estados de entrega y respuestas a los botones «Sí asistiré» / «Cancelar». */
 class ProcessWhatsAppWebhook implements ShouldQueue
 {
     use Queueable;
@@ -119,9 +119,12 @@ class ProcessWhatsAppWebhook implements ShouldQueue
         $reply = null;
 
         if ($action === AppointmentMessageComposer::PAYLOAD_CONFIRM) {
-            if ($appointment->status->isActive()) {
-                app(ConfirmAppointment::class)->handle($appointment, 'whatsapp');
-                $reply = '¡Gracias! Su cita quedó confirmada. Le esperamos.';
+            // El cliente no confirma la cita (eso lo hace el negocio): solo avisa que asistirá.
+            if ($appointment->status === AppointmentStatus::Confirmed) {
+                $appointment->forceFill(['attendance_ack_at' => now()])->save();
+                $reply = '¡Gracias! Le avisamos a '.$business->name.' que usted sí asistirá. Le esperamos.';
+            } elseif ($appointment->status === AppointmentStatus::Pending) {
+                $reply = 'Gracias. Su solicitud todavía está pendiente: '.$business->name.' debe confirmarla y le avisaremos por aquí.';
             } else {
                 $reply = 'Esta cita ya no está activa. Si desea una nueva, puede reservar en '.$business->publicUrl();
             }

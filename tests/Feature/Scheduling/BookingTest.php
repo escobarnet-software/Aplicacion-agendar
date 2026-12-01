@@ -103,23 +103,25 @@ it('reprograma validando choques e ignorando la propia cita', function () {
     $a = ($this->book)('2026-12-08 09:00');
     ($this->book)('2026-12-08 11:00', phone: '7000-2222');
 
-    // Mover 15 minutos sobre sí misma es válido.
+    // Mover 15 minutos sobre sí misma es válido; si la mueve el negocio, queda confirmada.
     $moved = app(RescheduleAppointment::class)->handle($a, sv('2026-12-08 09:15'));
     expect($moved->localStart()->format('H:i'))->toBe('09:15')
-        ->and($moved->status)->toBe(AppointmentStatus::Pending);
+        ->and($moved->status)->toBe(AppointmentStatus::Confirmed);
 
     app(RescheduleAppointment::class)->handle($a, sv('2026-12-08 10:45'));
 })->throws(SlotUnavailableException::class);
 
-it('reprogramar reinicia la confirmación y los recordatorios', function () {
+it('si el cliente reprograma, vuelve a ser solicitud y se reinician los recordatorios', function () {
+    $this->business->update(['settings' => ['min_notice_minutes' => 0]]);
     $a = ($this->book)('2026-12-08 09:00');
-    $a->forceFill(['status' => AppointmentStatus::Confirmed, 'confirmed_at' => now(), 'reminder_24h_sent_at' => now()])->save();
+    $a->forceFill(['status' => AppointmentStatus::Confirmed, 'confirmed_at' => now(), 'reminder_24h_sent_at' => now(), 'attendance_ack_at' => now()])->save();
 
-    $moved = app(RescheduleAppointment::class)->handle($a, sv('2026-12-09 09:00'));
+    $moved = app(RescheduleAppointment::class)->handle($a, sv('2026-12-09 09:00'), enforceBookingRules: true);
 
     expect($moved->status)->toBe(AppointmentStatus::Pending)
         ->and($moved->confirmed_at)->toBeNull()
-        ->and($moved->reminder_24h_sent_at)->toBeNull();
+        ->and($moved->reminder_24h_sent_at)->toBeNull()
+        ->and($moved->attendance_ack_at)->toBeNull();
 });
 
 it('lleva la cuenta de inasistencias del cliente', function () {

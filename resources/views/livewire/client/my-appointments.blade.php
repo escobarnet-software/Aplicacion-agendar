@@ -19,10 +19,10 @@
                     <p class="text-[15px] text-slate-700">{{ $a->service->name }} · {{ $a->staff->name }}</p>
                     <p class="mt-1 text-[15px] font-medium">{{ $fmt($a) }}</p>
                 </div>
-                <span @class(['shrink-0 rounded-full px-3 py-1 text-[13px] font-medium', 'bg-amber-50 text-amber-900' => $a->status === AppointmentStatus::Pending, 'bg-emerald-50 text-emerald-900' => $a->status === AppointmentStatus::Confirmed])>{{ $a->status->getLabel() }}</span>
             </div>
+            <div class="mt-3"><x-client-status :status="$a->status" hint /></div>
             <div class="mt-4 grid grid-cols-2 gap-2">
-                <a href="{{ $a->manageUrl() }}" class="press flex h-11 items-center justify-center rounded-xl bg-slate-900 text-[15px] font-medium text-white">Ver o cambiar</a>
+                <a href="{{ $a->manageUrl() }}" class="press flex h-11 items-center justify-center rounded-xl bg-slate-900 text-[15px] font-medium text-white">Ver detalle</a>
                 @if ($a->business->phone)
                     <a href="https://wa.me/{{ Phone::forWhatsapp($a->business->phone) }}?text={{ rawurlencode('Hola, le escribo por mi cita del '.$fmt($a).' ('.$a->service->name.').') }}" target="_blank" class="press flex h-11 items-center justify-center rounded-xl text-[15px] font-medium ring-1 ring-slate-200 hover:bg-slate-50">Escribir al negocio</a>
                 @endif
@@ -41,7 +41,7 @@
                         <p class="truncate text-[15px] font-medium">{{ $a->business->name }} · {{ $a->service->name }}</p>
                         <p class="text-sm text-slate-600">{{ $fmt($a) }}</p>
                     </div>
-                    <span class="shrink-0 text-sm text-slate-600">{{ $a->status->getLabel() }}</span>
+                    <span class="shrink-0 text-sm text-slate-600">{{ $a->status->clientLabel() }}</span>
                 </li>
             @endforeach
         </ul>

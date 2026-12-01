@@ -60,7 +60,7 @@ class AppointmentResource extends Resource
     {
         $count = static::getEloquentQuery()
             ->where('status', AppointmentStatus::Pending)
-            ->whereBetween('starts_at', [now(), now()->addDay()])
+            ->where('starts_at', '>=', now())
             ->count();
 
         return $count ? (string) $count : null;
@@ -68,7 +68,7 @@ class AppointmentResource extends Resource
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return 'Citas de las próximas 24 h sin confirmar';
+        return 'Solicitudes de clientes esperando que usted las confirme';
     }
 
     public static function infolist(Schema $schema): Schema
@@ -81,13 +81,16 @@ class AppointmentResource extends Resource
                 TextEntry::make('status')->label('Estado')->badge(),
                 TextEntry::make('price')->label('Precio')->money('USD'),
                 TextEntry::make('source')->label('Origen')->badge()->color('gray'),
-                TextEntry::make('confirmed_via')->label('Confirmada por')->placeholder('—')
+                TextEntry::make('confirmed_via')->label('Confirmada por')->placeholder('Aún no: use «Confirmar cita»')
                     ->formatStateUsing(fn (?string $state) => match ($state) {
-                        'whatsapp' => 'El cliente, por WhatsApp',
-                        'enlace' => 'El cliente, desde su enlace',
-                        'panel' => 'El equipo, desde el panel',
+                        'whatsapp', 'enlace' => 'El cliente (versión anterior)',
+                        'panel' => 'El negocio, desde el panel',
                         default => $state,
                     }),
+                TextEntry::make('attendance_ack_at')->label('¿El cliente dijo que viene?')
+                    ->state(fn (Appointment $r) => $r->attendance_ack_at ? 'Sí, respondió «Sí asistiré» por WhatsApp' : null)
+                    ->placeholder('Todavía no responde')
+                    ->visible(fn (Appointment $r) => $r->status->isActive()),
                 TextEntry::make('cancel_reason')->label('Motivo de cancelación')->placeholder('—')
                     ->visible(fn (Appointment $r) => $r->status === AppointmentStatus::Cancelled),
                 TextEntry::make('notes')->label('Notas')->placeholder('Sin notas')->columnSpanFull(),

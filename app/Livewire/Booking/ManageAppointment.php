@@ -3,7 +3,6 @@
 namespace App\Livewire\Booking;
 
 use App\Actions\CancelAppointment;
-use App\Actions\ConfirmAppointment;
 use App\Actions\RescheduleAppointment;
 use App\Exceptions\BusinessReadOnlyException;
 use App\Exceptions\SlotUnavailableException;
@@ -17,7 +16,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/** El cliente ve, confirma, cancela o cambia la hora de su cita con el token de su enlace. */
+/** El cliente ve, cancela o cambia la hora de su cita con su enlace. Confirmarla le toca al negocio. */
 #[Layout('layouts.booking')]
 class ManageAppointment extends Component
 {
@@ -71,13 +70,6 @@ class ManageAppointment extends Component
         $a = $this->appointment;
 
         return app(AvailabilityService::class)->slotsForDay($a->business, $a->service, $a->staff, $this->date);
-    }
-
-    public function confirm(): void
-    {
-        app(ConfirmAppointment::class)->handle($this->appointment, 'enlace');
-        unset($this->appointment);
-        $this->notice = '¡Gracias! Su cita quedó confirmada.';
     }
 
     public function cancel(): void
@@ -134,7 +126,7 @@ class ManageAppointment extends Component
 
         unset($this->appointment, $this->days, $this->timeSlots);
         $this->rescheduling = false;
-        $this->notice = 'Listo, cambiamos su cita al nuevo horario.';
+        $this->notice = 'Listo. Enviamos el cambio de horario al negocio: queda esperando su confirmación.';
     }
 
     public function render()
