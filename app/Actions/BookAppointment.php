@@ -96,6 +96,8 @@ class BookAppointment
                     'created_by' => $createdBy?->id,
                     'party_size' => $partySize,
                     'details' => $details ?: null,
+                    'deposit_amount' => ($deposit = $byBusiness ? 0.0 : $business->depositFor((float) $service->priceFor($staff), $service->deposit_amount !== null ? (float) $service->deposit_amount : null)) > 0 ? $deposit : null,
+                    'deposit_status' => $deposit > 0 ? 'pendiente' : null,
                 ]);
             });
         } catch (QueryException $e) {

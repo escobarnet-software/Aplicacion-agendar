@@ -69,7 +69,9 @@ class SubscriptionService
     {
         $business->forceFill([
             'trial_ends_at' => now()->addDays(config('saas.trial_days'))->endOfDay(),
-            'plan_id' => $business->plan_id ?? Plan::where('is_active', true)->orderBy('sort_order')->value('id'),
+            'plan_id' => $business->plan_id
+                ?? Plan::where('is_active', true)->forMode($business->mode())->orderBy('sort_order')->value('id')
+                ?? Plan::where('is_active', true)->orderBy('sort_order')->value('id'),
         ])->save();
     }
 

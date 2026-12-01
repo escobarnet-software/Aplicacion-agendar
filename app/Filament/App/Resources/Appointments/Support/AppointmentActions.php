@@ -30,6 +30,7 @@ class AppointmentActions
     {
         return ActionGroup::make([
             static::confirm(),
+            static::depositPaid(),
             static::reschedule(),
             static::complete(),
             static::noShow(),
@@ -41,7 +42,7 @@ class AppointmentActions
     /** @return array<int, Action> */
     public static function all(): array
     {
-        return [static::confirm(), static::complete(), static::noShow(), static::reschedule(), static::whatsapp(), static::cancel()];
+        return [static::confirm(), static::depositPaid(), static::complete(), static::noShow(), static::reschedule(), static::whatsapp(), static::cancel()];
     }
 
     protected static function canUpdate(Appointment $record): bool
@@ -56,9 +57,29 @@ class AppointmentActions
             ->icon(Heroicon::OutlinedCheckCircle)
             ->color('success')
             ->visible(fn (Appointment $record) => $record->status === AppointmentStatus::Pending && static::canUpdate($record))
+            ->requiresConfirmation(fn (Appointment $record) => $record->depositPending())
+            ->modalHeading('El anticipo todavía no está marcado como recibido')
+            ->modalDescription('¿Confirmar de todos modos? Revise primero que el pago haya llegado.')
             ->action(function (Appointment $record) {
                 app(ConfirmAppointment::class)->handle($record, 'panel');
                 Notification::make()->success()->title('Cita confirmada')->body('Le avisamos al cliente por WhatsApp (si lo autorizó).')->send();
+            });
+    }
+
+    /** El negocio revisó su cuenta o su enlace de pago y el anticipo sí llegó. */
+    public static function depositPaid(): Action
+    {
+        return Action::make('depositPaid')
+            ->label('Anticipo recibido')
+            ->icon(Heroicon::OutlinedBanknotes)
+            ->color('success')
+            ->visible(fn (Appointment $record) => $record->depositPending() && static::canUpdate($record))
+            ->requiresConfirmation()
+            ->modalDescription(fn (Appointment $record) => 'Confirme que recibió $'.number_format((float) $record->deposit_amount, 2)
+                .($record->deposit_reference ? ' (comprobante '.$record->deposit_reference.')' : '').'.')
+            ->action(function (Appointment $record) {
+                $record->forceFill(['deposit_status' => 'pagado', 'deposit_paid_at' => now()])->save();
+                Notification::make()->success()->title('Anticipo marcado como recibido')->body($record->status === AppointmentStatus::Pending ? 'Ahora puede confirmar la reserva.' : null)->send();
             });
     }
 

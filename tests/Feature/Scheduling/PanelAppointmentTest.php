@@ -4,6 +4,7 @@ use App\Enums\AppointmentStatus;
 use App\Enums\BusinessType;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
+use App\Filament\App\Pages\BusinessSettings;
 use App\Filament\App\Resources\Appointments\Pages\CreateAppointment;
 use App\Filament\App\Resources\Orders\Pages\CreateOrder;
 use App\Models\Appointment;
@@ -136,4 +137,32 @@ it('el panel de una pupusería muestra Pedidos y Menú, y anota un pedido confir
 
     $o = Order::withoutGlobalScopes()->sole();
     expect($o->status)->toBe(OrderStatus::Confirmed)->and((float) $o->total)->toBe(4.0);
+});
+
+it('la configuración abre para cada rubro con su pestaña de anticipos', function (BusinessType $type) {
+    $b = business(['type' => $type, 'deposits_enabled' => true]);
+    $this->actingAs(user($b))->get('/app/'.$b->slug.'/configuracion')->assertOk()->assertSee('Anticipos');
+})->with([BusinessType::Hotel, BusinessType::TakeAway, BusinessType::Restaurant, BusinessType::SportsCourt]);
+
+it('guarda la configuración del anticipo', function () {
+    $b = business(['type' => BusinessType::SportsCourt, 'deposits_enabled' => true]);
+    $this->business = $b;
+    asTenant($b);
+    inPanel($this, user($b));
+
+    Livewire::test(BusinessSettings::class)
+        ->fillForm(['settings.deposit_required' => true, 'settings.deposit_percent' => 50, 'settings.deposit_link' => 'https://pagos.ejemplo.com/cancha'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($b->fresh()->setting('deposit_percent'))->toBe(50)
+        ->and($b->fresh()->depositFor(25))->toBe(12.5);
+});
+
+it('sin permiso de anticipos no se cobra aunque esté configurado', function () {
+    $b = business(['settings' => ['deposit_required' => true, 'deposit_percent' => 50]]);
+    expect($b->depositFor(40))->toBe(0.0);
+    $b->update(['deposits_enabled' => true]);
+    expect($b->fresh()->depositFor(40))->toBe(20.0)
+        ->and($b->fresh()->depositFor(40, 5.0))->toBe(5.0);
 });

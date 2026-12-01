@@ -26,6 +26,7 @@ use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -67,7 +68,7 @@ class BusinessResource extends Resource
             Section::make('Negocio')->columns(['default' => 1, 'md' => 3])->schema([
                 TextInput::make('name')->label('Nombre')->required()->maxLength(120),
                 TextInput::make('slug')->label('Dirección (slug)')->required()->alphaDash()->unique(ignoreRecord: true)->notIn(Business::reservedSlugs()),
-                Select::make('type')->label('Tipo')->options(BusinessType::class)->required()->native(false),
+                Select::make('type')->label('Tipo')->options(BusinessType::groupedOptions())->required()->native(false)->searchable(),
                 TextInput::make('phone')->label('Teléfono')->tel()->rule(new SalvadoranPhone)
                     ->formatStateUsing(fn ($state) => $state ? Phone::display($state) : null)->dehydrateStateUsing(fn ($state) => Phone::normalize($state)),
                 TextInput::make('email')->label('Correo')->email(),
@@ -79,6 +80,7 @@ class BusinessResource extends Resource
             Section::make('Suscripción')->columns(['default' => 1, 'md' => 3])->schema([
                 Select::make('plan_id')->label('Plan')->relationship('plan', 'name')->native(false),
                 TextInput::make('extra_staff')->label('Profesionales extra')->numeric()->minValue(0)->default(0),
+                Toggle::make('deposits_enabled')->label('Permitir cobrar anticipo')->helperText('Aunque su plan no lo incluya.'),
                 DateTimePicker::make('trial_ends_at')->label('Fin de la prueba')->native(false),
                 DateTimePicker::make('current_period_ends_at')->label('Pagado hasta')->native(false),
                 DateTimePicker::make('onboarded_at')->label('Configuración inicial completada')->native(false),

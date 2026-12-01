@@ -98,6 +98,11 @@
     .app > .app__pane--list { display: none; }
     .app > .app__pane + .app__pane { border-top: 0; }
   }
+  /* --- Pestañas de planes por tipo de negocio --- */
+  .plan-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .plan-tabs button { flex: none; display: inline-flex; align-items: center; height: 44px; line-height: 1; white-space: nowrap; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer; transition: background-color .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease); }
+  .plan-tabs button[aria-selected="true"] { background: var(--p-ink, currentColor); border-color: transparent; color: var(--p-bg, #fff); }
+  @media (hover: hover) { .plan-tabs button[aria-selected="false"]:hover { color: inherit; border-color: var(--line-strong); } }
 </style>
 </head>
 <body>
@@ -111,11 +116,9 @@
     <a class="skip-link" href="#top">Ir al contenido</a>
     <a class="nav__logo" href="#top"><x-logo-mark :size="28" />{{ config('saas.name') }}</a>
     <nav class="nav__links" aria-label="Principal">
-      <div class="nav__item"><a class="nav__link" href="#agenda">Agenda</a></div>
       <div class="nav__item"><a class="nav__link" href="#reservas">Reservas</a></div>
       <div class="nav__item"><a class="nav__link" href="#recordatorios">Recordatorios</a></div>
       <div class="nav__item"><a class="nav__link" href="#precios">Precios</a></div>
-      <div class="nav__item"><a class="nav__link" href="#preguntas">Preguntas</a></div>
     </nav>
     <div class="nav__actions">
       @if (config('saas.demo'))<a class="nav__link" href="{{ route('demo') }}">Empiece aquí</a>@endif
@@ -305,25 +308,57 @@
   <section class="section" id="precios" aria-labelledby="precios-h" style="--hm: 2">
     <div class="wrap">
       <div class="section-head">
-        <h2 id="precios-h">Tres planes en dólares, sin contrato</h2>
-        <p class="t-lead">Pruebe cualquier plan gratis por {{ config('saas.trial_days') }} días. Sin contrato y sin tarjeta.</p>
+        <h2 id="precios-h">Un plan para cada tipo de negocio</h2>
+        <p class="t-lead">Precios en dólares, sin contrato. Pruebe gratis {{ config('saas.trial_days') }} días, sin tarjeta.</p>
       </div>
-      <div class="grid" style="margin-top: var(--s-7)" data-moment="counter-rolls">
-        @foreach ($plans as $plan)
-          <article @class(['card card--plan span-4', 'is-featured' => $plan->is_featured])>
-            <h3 class="t-card">Plan {{ $plan->name }}</h3>
-            <p class="muted">{{ $plan->description }}</p>
-            <p class="price"><span class="t-stat">{{ $plan->formattedPrice() }}</span> <span class="muted">al mes</span></p>
-            <a @class(['btn', 'btn--primary' => $plan->is_featured, 'btn--secondary' => ! $plan->is_featured]) href="{{ url('/app/register') }}">Probar {{ $plan->name }}</a>
-            <ul class="card__points">
-              <li>{{ $plan->max_staff }} {{ $plan->max_staff === 1 ? 'profesional' : 'profesionales' }} y {{ number_format($plan->max_messages_per_month) }} mensajes al mes</li>
-              @foreach (array_slice($plan->features ?? [], 0, 3) as $feature)
-                <li>{{ $feature }}</li>
-              @endforeach
-            </ul>
-          </article>
+      @php
+        $groups = collect(\App\Enums\BookingMode::cases())
+          ->map(fn ($m) => ['mode' => $m, 'plans' => $plans->filter(fn ($p) => $p->supportsMode($m))->values()])
+          ->filter(fn ($g) => $g['plans']->isNotEmpty())->values();
+        $unit = fn ($m, $n) => match ($m) {
+          \App\Enums\BookingMode::Tables => $n.' mesas',
+          \App\Enums\BookingMode::Spaces => $n.' espacios',
+          \App\Enums\BookingMode::Stays => $n.' habitaciones',
+          \App\Enums\BookingMode::Orders => null,
+          default => $n.' '.($n === 1 ? 'profesional' : 'profesionales'),
+        };
+        $tabNames = [
+          'citas' => 'Clínicas y servicios', 'mesas' => 'Restaurantes', 'pedidos' => 'Comida para llevar',
+          'espacios' => 'Canchas y salones', 'hospedaje' => 'Hoteles y hostales',
+        ];
+      @endphp
+      <div class="plan-tabs" role="tablist" aria-label="Tipo de negocio" style="margin-top: var(--s-6)">
+        @foreach ($groups as $g)
+          <button type="button" role="tab" id="tab-{{ $g['mode']->value }}" aria-controls="planes-{{ $g['mode']->value }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" data-plan-tab="{{ $g['mode']->value }}">{{ $tabNames[$g['mode']->value] }}</button>
         @endforeach
       </div>
+      @foreach ($groups as $g)
+        <div class="grid" id="planes-{{ $g['mode']->value }}" role="tabpanel" aria-labelledby="tab-{{ $g['mode']->value }}" style="margin-top: var(--s-6)" @unless ($loop->first) hidden @endunless>
+          @foreach ($g['plans'] as $plan)
+            <article @class(['card card--plan span-4', 'is-featured' => $plan->is_featured])>
+              <h3 class="t-card">Plan {{ $plan->name }}</h3>
+              <p class="muted">{{ $plan->description }}</p>
+              <p class="price"><span class="t-stat">{{ $plan->formattedPrice() }}</span> <span class="muted">al mes</span></p>
+              <a @class(['btn', 'btn--primary' => $plan->is_featured, 'btn--secondary' => ! $plan->is_featured]) href="{{ url('/app/register') }}">Probar {{ $plan->name }}</a>
+              <ul class="card__points">
+                <li>{{ collect([$unit($g['mode'], $plan->max_staff), number_format($plan->max_messages_per_month).' mensajes al mes'])->filter()->implode(' y ') }}</li>
+                @foreach (array_slice($plan->features ?? [], 0, 3) as $feature)
+                  <li>{{ $feature }}</li>
+                @endforeach
+              </ul>
+            </article>
+          @endforeach
+        </div>
+      @endforeach
+      <script>
+        document.querySelectorAll('[data-plan-tab]').forEach((tab) => tab.addEventListener('click', () => {
+          document.querySelectorAll('[data-plan-tab]').forEach((t) => {
+            const on = t === tab;
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+            document.getElementById('planes-' + t.dataset.planTab).hidden = !on;
+          });
+        }));
+      </script>
     </div>
   </section>
 

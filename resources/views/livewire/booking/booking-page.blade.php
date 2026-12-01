@@ -48,6 +48,7 @@
                 <li class="flex gap-3"><span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[13px] font-semibold text-slate-700">3</span>Un día antes le recordamos su cita.</li>
             </ol>
             <div class="mt-5"><x-client-status :status="$a->status" /></div>
+            @include('livewire.booking.partials.deposit-box', ['a' => $a])
             <dl class="mt-6 divide-y divide-slate-100 rounded-2xl bg-slate-50 px-4">
                 @if ($a->party_size)
                     <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Personas</dt><dd class="text-right font-medium">{{ $a->party_size }}</dd></div>

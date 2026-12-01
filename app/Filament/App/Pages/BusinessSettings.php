@@ -2,6 +2,7 @@
 
 namespace App\Filament\App\Pages;
 
+use App\Enums\BookingMode;
 use App\Enums\BusinessType;
 use App\Models\Business;
 use App\Models\WorkingHour;
@@ -12,6 +13,7 @@ use App\Support\Phone;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -25,6 +27,7 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
@@ -74,7 +77,8 @@ class BusinessSettings extends Page
                     Tab::make('Negocio')->icon(Heroicon::OutlinedBuildingStorefront)->schema([
                         Section::make()->columns(['default' => 1, 'md' => 2])->schema([
                             TextInput::make('name')->label('Nombre comercial')->required()->maxLength(120),
-                            Select::make('type')->label('Tipo de negocio')->options(BusinessType::class)->required()->native(false),
+                            Select::make('type')->label('Tipo de negocio')->options(BusinessType::groupedOptions())->required()->native(false)->searchable()
+                                ->helperText(fn () => 'Define cómo reservan sus clientes. Ahora: '.Filament::getTenant()->mode()->getLabel().'.'),
                             TextInput::make('phone')->label('Teléfono / WhatsApp de contacto')->prefix('+503')->tel()->required()->rule(new SalvadoranPhone),
                             TextInput::make('email')->label('Correo de contacto')->email()->maxLength(255),
                             TextInput::make('address')->label('Dirección')->placeholder('Col. Escalón, Calle La Mascota #123')->maxLength(255)->columnSpanFull(),
@@ -139,10 +143,67 @@ class BusinessSettings extends Page
                                 ->helperText('Si alguien falta sin avisar estas veces, ya no puede pedir citas en línea. Usted lo desbloquea en Clientes.')
                                 ->options([0 => 'Nunca bloquear', 2 => '2 inasistencias', 3 => '3 inasistencias', 4 => '4 inasistencias', 5 => '5 inasistencias'])
                                 ->required()->native(false),
+                            Select::make('settings.max_party_size')->label('Personas máximas por reserva en línea')
+                                ->helperText('Grupos más grandes le escriben por WhatsApp.')
+                                ->options(collect([4, 6, 8, 10, 12, 15, 20, 30])->mapWithKeys(fn ($n) => [$n => "{$n} personas"])->all())
+                                ->visible(fn () => Filament::getTenant()->mode() === BookingMode::Tables)
+                                ->required()->native(false),
                             Textarea::make('settings.booking_message')->label('Mensaje en su página de reservas (opcional)')
                                 ->placeholder('Le pedimos llegar 10 minutos antes de su cita.')
                                 ->rows(2)->maxLength(300)->columnSpanFull(),
                         ]),
+                    ]),
+                    Tab::make('Hospedaje')->icon(Heroicon::OutlinedHomeModern)
+                        ->visible(fn () => Filament::getTenant()->mode() === BookingMode::Stays)
+                        ->schema([
+                            Section::make()->columns(['default' => 1, 'md' => 3])->schema([
+                                TimePicker::make('settings.checkin_time')->label('Entrada desde')->seconds(false)->native(false)->timezone(config('app.timezone'))->required(),
+                                TimePicker::make('settings.checkout_time')->label('Salida hasta')->seconds(false)->native(false)->timezone(config('app.timezone'))->required(),
+                                Select::make('settings.max_nights')->label('Noches máximas en línea')
+                                    ->options(collect([3, 7, 14, 21, 30])->mapWithKeys(fn ($n) => [$n => "{$n} noches"])->all())->required()->native(false),
+                            ]),
+                        ]),
+                    Tab::make('Pedidos para llevar')->icon(Heroicon::OutlinedShoppingBag)
+                        ->visible(fn () => Filament::getTenant()->planAllowsOrders())
+                        ->schema([
+                            Section::make()->columns(['default' => 1, 'md' => 2])->schema([
+                                Toggle::make('settings.orders_enabled')->label('Recibir pedidos para recoger')
+                                    ->helperText('Sus clientes arman su pedido del Menú y eligen a qué hora pasan.')
+                                    ->visible(fn () => Filament::getTenant()->mode() !== BookingMode::Orders)
+                                    ->columnSpanFull(),
+                                TimePicker::make('settings.orders_open')->label('Primer pedido a las')->seconds(false)->native(false)->timezone(config('app.timezone'))->required(),
+                                TimePicker::make('settings.orders_close')->label('Último pedido a las')->seconds(false)->native(false)->timezone(config('app.timezone'))->required(),
+                                CheckboxList::make('settings.orders_days')->label('Días')
+                                    ->options([1 => 'Lun', 2 => 'Mar', 3 => 'Mié', 4 => 'Jue', 5 => 'Vie', 6 => 'Sáb', 0 => 'Dom'])->columns(7)->columnSpanFull(),
+                                Select::make('settings.orders_prep_minutes')->label('Tiempo mínimo de preparación')
+                                    ->options([15 => '15 minutos', 30 => '30 minutos', 45 => '45 minutos', 60 => '1 hora', 120 => '2 horas', 1440 => '1 día (pasteles, encargos)'])->required()->native(false),
+                                Select::make('settings.orders_per_slot')->label('Pedidos máximos cada 15 minutos')
+                                    ->helperText('Para que la cocina no se sature.')
+                                    ->options(collect([1, 2, 3, 5, 8, 10, 15, 20])->mapWithKeys(fn ($n) => [$n => "{$n} pedidos"])->all())->required()->native(false),
+                            ]),
+                        ]),
+                    Tab::make('Anticipos')->icon(Heroicon::OutlinedBanknotes)->schema([
+                        Section::make()
+                            ->visible(fn () => ! Filament::getTenant()->canTakeDeposits())
+                            ->schema([
+                                Text::make('Cobrar anticipo no está incluido en su plan. Pídale a Escobar Net que lo active o cambie a un plan que lo incluya.'),
+                            ]),
+                        Section::make()
+                            ->visible(fn () => Filament::getTenant()->canTakeDeposits())
+                            ->description('El cliente paga con SU enlace de pago o SU cuenta bancaria (el dinero llega directo a usted) y escribe el número de comprobante. Usted verifica y confirma la reserva.')
+                            ->columns(['default' => 1, 'md' => 2])
+                            ->schema([
+                                Toggle::make('settings.deposit_required')->label('Pedir anticipo en las reservas en línea')->live()->columnSpanFull(),
+                                Select::make('settings.deposit_percent')->label('Anticipo (porcentaje del precio)')
+                                    ->helperText('Si un servicio tiene anticipo fijo, se usa ese monto.')
+                                    ->options([10 => '10 %', 20 => '20 %', 25 => '25 %', 30 => '30 %', 50 => '50 %', 100 => '100 % (pago completo)'])
+                                    ->visible(fn ($get) => $get('settings.deposit_required'))->native(false),
+                                TextInput::make('settings.deposit_link')->label('Enlace de pago (Wompi, N1co, banco…)')->url()->maxLength(255)
+                                    ->placeholder('https://…')->visible(fn ($get) => $get('settings.deposit_required')),
+                                Textarea::make('settings.deposit_instructions')->label('Instrucciones para transferencia (opcional)')->rows(3)->maxLength(400)
+                                    ->placeholder("Banco Agrícola · Cuenta de ahorro 0000-000000-0\nA nombre de: Su negocio S.A. de C.V.")
+                                    ->visible(fn ($get) => $get('settings.deposit_required'))->columnSpanFull(),
+                            ]),
                     ]),
                     Tab::make('Recordatorios')->icon(Heroicon::OutlinedBellAlert)->schema([
                         Section::make()->schema([
@@ -164,8 +225,24 @@ class BusinessSettings extends Page
         $oldSlug = $business->slug;
 
         $settings = $data['settings'] ?? [];
-        foreach (['slot_interval', 'min_notice_minutes', 'max_days_ahead', 'cancellation_notice_hours', 'max_active_per_client', 'no_show_limit'] as $int) {
-            $settings[$int] = (int) $settings[$int];
+        foreach (['slot_interval', 'min_notice_minutes', 'max_days_ahead', 'cancellation_notice_hours', 'max_active_per_client', 'no_show_limit',
+            'max_party_size', 'max_nights', 'orders_prep_minutes', 'orders_per_slot', 'deposit_percent'] as $int) {
+            if (array_key_exists($int, $settings)) {
+                $settings[$int] = (int) $settings[$int];
+            }
+        }
+        foreach (['orders_enabled', 'deposit_required'] as $bool) {
+            if (array_key_exists($bool, $settings)) {
+                $settings[$bool] = (bool) $settings[$bool];
+            }
+        }
+        foreach (['checkin_time', 'checkout_time', 'orders_open', 'orders_close'] as $time) {
+            if (! empty($settings[$time])) {
+                $settings[$time] = substr((string) $settings[$time], 0, 5);
+            }
+        }
+        if (array_key_exists('orders_days', $settings)) {
+            $settings['orders_days'] = array_values(array_map('intval', (array) $settings['orders_days']));
         }
         $settings['booking_enabled'] = (bool) ($settings['booking_enabled'] ?? true);
         $settings['reminder_2h_enabled'] = (bool) ($settings['reminder_2h_enabled'] ?? true);
