@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DemoController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use App\Livewire\Booking\BookingPage;
@@ -17,6 +18,10 @@ Route::get('/', fn () => view('marketing.home', [
     'plans' => Plan::where('is_active', true)->orderBy('sort_order')->get(),
 ]))->name('home');
 Route::view('/terminos', 'legal.terms')->name('legal.terms');
+
+// Guía «Empiece aquí» y acceso de un toque a las cuentas de prueba (solo con SAAS_DEMO=true)
+Route::get('/demo', [DemoController::class, 'show'])->name('demo');
+Route::post('/demo/entrar/{role}', [DemoController::class, 'login'])->middleware('throttle:30,1')->name('demo.login');
 Route::view('/privacidad', 'legal.privacy')->name('legal.privacy');
 
 // Página pública de reservas de cada negocio

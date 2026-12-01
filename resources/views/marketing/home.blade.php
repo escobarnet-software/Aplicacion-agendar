@@ -118,6 +118,7 @@
       <div class="nav__item"><a class="nav__link" href="#preguntas">Preguntas</a></div>
     </nav>
     <div class="nav__actions">
+      @if (config('saas.demo'))<a class="nav__link" href="{{ route('demo') }}">Empiece aquí</a>@endif
       <a class="nav__link" href="{{ url('/app/login') }}">Entrar</a>
       <a class="btn btn--primary" href="{{ url('/app/register') }}">Empezar prueba gratis</a>
     </div>
@@ -132,7 +133,7 @@
     <div class="wrap">
       <div class="hero-text grid hero-split">
         <div class="hero-copy span-5">
-          <p class="hero-notice">14 días gratis, sin tarjeta</p>
+          <p class="hero-notice">14 días gratis, sin tarjeta @if (config('saas.demo'))· <a class="link" href="{{ route('demo') }}">¿Primera vez? Empiece aquí</a>@endif</p>
           <h1 id="hero-h">Citas por WhatsApp para clínicas y barberías</h1>
           <p class="t-lead">Sus clientes reservan en línea a cualquier hora. Un día antes les llega un recordatorio por WhatsApp con botones para confirmar o cancelar, y su agenda se actualiza sola.</p>
           <div class="btn-row">
