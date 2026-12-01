@@ -2,16 +2,24 @@
 
 use App\Actions\BookAppointment;
 use App\Actions\BookStay;
+use App\Actions\PlaceOrder;
 use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
 use App\Enums\BusinessType;
+use App\Enums\MessageTemplate;
+use App\Enums\OrderStatus;
 use App\Exceptions\SlotUnavailableException;
+use App\Jobs\SendOrderMessage;
 use App\Livewire\Booking\BookingPage;
+use App\Livewire\Booking\OrderPage;
 use App\Livewire\Booking\StayBooking;
 use App\Models\Appointment;
 use App\Models\ClientAccount;
 use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Product;
 use App\Services\AvailabilityService;
+use App\Services\OrderService;
 use App\Services\StayAvailability;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Queue;
@@ -162,4 +170,80 @@ it('valida las fechas de la estadía', function () {
     expect($stays->validateDates($h, '2026-12-10', '2026-12-10'))->toContain('al menos un día')
         ->and($stays->validateDates($h, '2026-12-01', '2026-12-03'))->toContain('ya pasó')
         ->and($stays->validateDates($h, '2026-12-10', '2027-01-30'))->toContain('hasta 14 noches');
+});
+
+// ---- Pedidos para recoger ----
+
+function takeaway(array $settings = []): array
+{
+    $b = business(['slug' => 'pupuseria', 'type' => BusinessType::TakeAway, 'settings' => array_merge(['orders_open' => '10:00', 'orders_close' => '20:00', 'orders_per_slot' => 2, 'orders_prep_minutes' => 30], $settings)]);
+    asTenant($b);
+    $p1 = Product::create(['business_id' => $b->id, 'name' => 'Pupusa revuelta', 'category' => 'Pupusas', 'price' => 0.75]);
+    $p2 = Product::create(['business_id' => $b->id, 'name' => 'Horchata', 'category' => 'Bebidas', 'price' => 1.50]);
+
+    return [$b, $p1, $p2];
+}
+
+it('el cliente arma su pedido, elige hora y queda por confirmar', function () {
+    [$b, $p1, $p2] = takeaway();
+    loginClient();
+
+    Livewire::test(BookingPage::class, ['slug' => 'pupuseria'])->assertRedirect(route('booking.order', 'pupuseria'));
+
+    Livewire::test(OrderPage::class, ['slug' => 'pupuseria'])
+        ->assertSee('Pupusa revuelta')
+        ->call('add', $p1->id)->call('add', $p1->id)->call('add', $p1->id)->call('add', $p2->id)
+        ->assertSee('$3.75')
+        ->call('toPickup')->assertSet('step', 'pickup')
+        ->call('selectDate', '2026-12-08')->call('selectTime', '12:30')
+        ->set('notes', 'Salsa aparte')
+        ->tap(fn () => $this->travel(5)->seconds())
+        ->call('place')
+        ->assertSet('step', 'done')->assertSee('P-0001');
+
+    $o = Order::withoutGlobalScopes()->with('items')->sole();
+    expect((float) $o->total)->toBe(3.75)
+        ->and($o->items)->toHaveCount(2)
+        ->and($o->status)->toBe(OrderStatus::Received)
+        ->and($o->localPickup()->format('Y-m-d H:i'))->toBe('2026-12-08 12:30');
+    Queue::assertPushed(SendOrderMessage::class, fn ($j) => $j->template === MessageTemplate::OrderReceived);
+});
+
+it('respeta el cupo de pedidos por horario', function () {
+    [$b, $p1] = takeaway(['orders_per_slot' => 1]);
+    $c = Customer::withoutGlobalScopes()->create(['business_id' => $b->id, 'name' => 'A', 'phone' => '+50370000001']);
+    app(PlaceOrder::class)->handle($b, $c, [$p1->id => 2], sv('2026-12-08 12:30'));
+
+    $times = collect(app(OrderService::class)->pickupSlots($b, '2026-12-08'))->pluck('time');
+    expect($times)->not->toContain('12:30')->and($times)->toContain('12:45');
+
+    expect(fn () => app(PlaceOrder::class)->handle($b, $c, [$p1->id => 1], sv('2026-12-08 12:30')))
+        ->toThrow(SlotUnavailableException::class);
+});
+
+it('el negocio confirma y marca listo; se avisa al cliente en cada paso', function () {
+    [$b, $p1] = takeaway();
+    $c = Customer::withoutGlobalScopes()->create(['business_id' => $b->id, 'name' => 'A', 'phone' => '+50370000001']);
+    $o = app(PlaceOrder::class)->handle($b, $c, [$p1->id => 2], sv('2026-12-08 12:30'));
+
+    PlaceOrder::transition($o, OrderStatus::Confirmed);
+    PlaceOrder::transition($o, OrderStatus::Ready);
+
+    expect($o->fresh()->status)->toBe(OrderStatus::Ready);
+    Queue::assertPushed(SendOrderMessage::class, fn ($j) => $j->template === MessageTemplate::OrderReady);
+
+    $this->get($o->manageUrl())->assertOk()->assertSee('¡Listo! Puede pasar a recogerlo');
+});
+
+it('un restaurante con pedidos activados ofrece pedir para llevar', function () {
+    $plan = plan(['allows_orders' => true]);
+    $r = business(['slug' => 'la-terraza', 'type' => BusinessType::Restaurant, 'plan_id' => $plan->id, 'settings' => ['orders_enabled' => true]]);
+    $t = staffMember($r, [['12:00', '22:00']], [0, 1, 2, 3, 4, 5, 6], ['capacity' => 4]);
+    service($r, 90, 0, [$t]);
+
+    $this->get('/r/la-terraza')->assertOk()->assertSee('¿Prefiere pedir para llevar?');
+    $this->get('/r/la-terraza/pedido')->assertOk();
+
+    $r->update(['settings' => ['orders_enabled' => false]]);
+    $this->get('/r/la-terraza/pedido')->assertNotFound();
 });

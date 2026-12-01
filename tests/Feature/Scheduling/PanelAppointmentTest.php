@@ -2,10 +2,14 @@
 
 use App\Enums\AppointmentStatus;
 use App\Enums\BusinessType;
+use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Filament\App\Resources\Appointments\Pages\CreateAppointment;
+use App\Filament\App\Resources\Orders\Pages\CreateOrder;
 use App\Models\Appointment;
 use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Product;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -111,4 +115,25 @@ it('un hotel crea una reserva desde el panel con entrada y salida', function () 
 
     $a = Appointment::withoutGlobalScopes()->where('business_id', $h->id)->sole();
     expect($a->status)->toBe(AppointmentStatus::Confirmed)->and((float) $a->price)->toBe(100.0)->and($a->staff_id)->toBe($room->id);
+});
+
+it('el panel de una pupusería muestra Pedidos y Menú, y anota un pedido confirmado', function () {
+    $b = business(['type' => BusinessType::TakeAway]);
+    $this->business = $b;
+    asTenant($b);
+    $p = Product::create(['business_id' => $b->id, 'name' => 'Pupusa', 'price' => 1]);
+    $c = Customer::withoutGlobalScopes()->create(['business_id' => $b->id, 'name' => 'Rosa', 'phone' => '+50371234500']);
+    $owner = user($b);
+    inPanel($this, $owner);
+
+    $this->get('/app/'.$b->slug.'/pedidos')->assertOk();
+    $this->get('/app/'.$b->slug.'/menu')->assertOk();
+
+    Livewire::test(CreateOrder::class)
+        ->fillForm(['customer_id' => $c->id, 'items' => [['product_id' => $p->id, 'quantity' => 4]], 'date' => '2026-12-08', 'time' => '13:00'])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $o = Order::withoutGlobalScopes()->sole();
+    expect($o->status)->toBe(OrderStatus::Confirmed)->and((float) $o->total)->toBe(4.0);
 });

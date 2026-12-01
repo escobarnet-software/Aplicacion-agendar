@@ -22,6 +22,9 @@ return [
         'confirmacion_reserva' => env('WHATSAPP_TPL_CONFIRMATION', 'confirmacion_reserva'),
         'recordatorio_24h' => env('WHATSAPP_TPL_REMINDER_24H', 'recordatorio_24h'),
         'recordatorio_2h' => env('WHATSAPP_TPL_REMINDER_2H', 'recordatorio_2h'),
+        'pedido_recibido' => env('WHATSAPP_TPL_ORDER_RECEIVED', 'pedido_recibido'),
+        'pedido_confirmado' => env('WHATSAPP_TPL_ORDER_CONFIRMED', 'pedido_confirmado'),
+        'pedido_listo' => env('WHATSAPP_TPL_ORDER_READY', 'pedido_listo'),
     ],
 
     // Si es true, los mensajes no salen a Meta: se registran en el log (desarrollo).

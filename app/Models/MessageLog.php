@@ -14,7 +14,7 @@ class MessageLog extends Model
     use BelongsToBusiness, StoresDatesInUtc;
 
     protected $fillable = [
-        'business_id', 'appointment_id', 'customer_id', 'channel', 'direction', 'template', 'to',
+        'business_id', 'appointment_id', 'order_id', 'customer_id', 'channel', 'direction', 'template', 'to',
         'status', 'provider_message_id', 'estimated_cost', 'charged_to', 'attempts', 'response', 'error',
     ];
 

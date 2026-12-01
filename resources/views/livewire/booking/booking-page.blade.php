@@ -19,6 +19,13 @@
 <div class="mx-auto flex min-h-svh w-full max-w-xl flex-col px-4 pb-10 pt-6 sm:pt-10">
     @include('livewire.booking.partials.business-header')
 
+    @if ($business->acceptsOrders() && $step !== 'done')
+        <a href="{{ route('booking.order', $business->slug) }}" class="press mt-5 flex items-center justify-between gap-3 rounded-2xl bg-white p-4 ring-1 ring-black/5 hover:ring-slate-300">
+            <span><span class="block font-medium">¿Prefiere pedir para llevar?</span><span class="block text-sm text-slate-600">Arme su pedido y pase a recogerlo.</span></span>
+            <span class="brand-text shrink-0 text-sm font-medium">Pedir →</span>
+        </a>
+    @endif
+
     @if (! $this->isOpen() && $step !== 'done')
         <div class="enter mt-8 rounded-3xl bg-white p-8 text-center ring-1 ring-black/5">
             <p class="text-xl font-semibold">Las reservas en línea están pausadas</p>
