@@ -24,7 +24,7 @@ class Appointment extends Model
         'business_id', 'customer_id', 'staff_id', 'service_id', 'starts_at', 'ends_at', 'blocked_until',
         'status', 'source', 'price', 'notes', 'public_token', 'confirmed_at', 'confirmed_via', 'attendance_ack_at',
         'cancelled_at', 'cancelled_via', 'cancel_reason', 'reminder_24h_sent_at', 'reminder_2h_sent_at',
-        'created_by',
+        'created_by', 'party_size', 'details', 'deposit_amount', 'deposit_status', 'deposit_reference', 'deposit_paid_at',
     ];
 
     protected function casts(): array
@@ -41,6 +41,10 @@ class Appointment extends Model
             'cancelled_at' => 'datetime',
             'reminder_24h_sent_at' => 'datetime',
             'reminder_2h_sent_at' => 'datetime',
+            'details' => 'array',
+            'party_size' => 'integer',
+            'deposit_amount' => 'decimal:2',
+            'deposit_paid_at' => 'datetime',
         ];
     }
 
@@ -50,6 +54,19 @@ class Appointment extends Model
             $appointment->public_token ??= Str::random(40);
             $appointment->blocked_until ??= $appointment->ends_at;
         });
+    }
+
+    /** Noches de una estadía (hospedaje). */
+    public function nights(): int
+    {
+        $tz = $this->business?->timezone ?? 'America/El_Salvador';
+
+        return max(1, (int) $this->starts_at->setTimezone($tz)->startOfDay()->diffInDays($this->ends_at->setTimezone($tz)->startOfDay()));
+    }
+
+    public function depositPending(): bool
+    {
+        return (float) $this->deposit_amount > 0 && $this->deposit_status !== 'pagado';
     }
 
     public function customer(): BelongsTo

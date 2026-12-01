@@ -3,6 +3,8 @@
 namespace App\Filament\App\Resources\Appointments;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\BookingMode;
+use App\Filament\App\Concerns\LabelsByMode;
 use App\Filament\App\Resources\Appointments\Pages\CreateAppointment;
 use App\Filament\App\Resources\Appointments\Pages\ListAppointments;
 use App\Filament\App\Resources\Appointments\Pages\ViewAppointment;
@@ -43,6 +45,28 @@ class AppointmentResource extends Resource
 
     protected static ?int $navigationSort = 20;
 
+    use LabelsByMode;
+
+    public static function getModelLabel(): string
+    {
+        return static::mode()->bookingNoun();
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return mb_strtolower(static::mode()->bookingLabel(true));
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return 'Lista de '.mb_strtolower(static::mode()->bookingLabel(true));
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return static::mode() !== BookingMode::Orders;
+    }
+
     /** El profesional solo ve sus propias citas. */
     public static function getEloquentQuery(): Builder
     {
@@ -74,10 +98,23 @@ class AppointmentResource extends Resource
     public static function infolist(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Cita')->columns(['default' => 2, 'md' => 3])->schema([
-                TextEntry::make('starts_at')->label('Fecha y hora')->dateTime('l d \d\e F, g:i A'),
-                TextEntry::make('service.name')->label('Servicio'),
-                TextEntry::make('staff.name')->label('Profesional'),
+            Section::make(fn () => static::mode()->bookingLabel())->columns(['default' => 2, 'md' => 3])->schema([
+                TextEntry::make('starts_at')->label(fn () => static::mode() === BookingMode::Stays ? 'Entrada' : 'Fecha y hora')->dateTime('l d \d\e F, g:i A'),
+                TextEntry::make('ends_at')->label('Salida')->dateTime('l d \d\e F, g:i A')
+                    ->suffix(fn (Appointment $r) => ' · '.$r->nights().' '.($r->nights() === 1 ? 'noche' : 'noches'))
+                    ->visible(fn () => static::mode() === BookingMode::Stays),
+                TextEntry::make('service.name')->label(fn () => static::mode()->offeringLabel()),
+                TextEntry::make('staff.name')->label(fn () => static::mode()->resourceLabel()),
+                TextEntry::make('party_size')->label('Personas')->visible(fn (Appointment $r) => $r->party_size !== null),
+                TextEntry::make('details.occasion')->label('Ocasión')->placeholder('—')->visible(fn (Appointment $r) => filled($r->details['occasion'] ?? null)),
+                TextEntry::make('deposit_status')->label('Anticipo')->badge()
+                    ->visible(fn (Appointment $r) => (float) $r->deposit_amount > 0)
+                    ->state(fn (Appointment $r) => '$'.number_format((float) $r->deposit_amount, 2).' · '.match ($r->deposit_status) {
+                        'pagado' => 'pagado', 'reportado' => 'el cliente dice que pagó (ref. '.$r->deposit_reference.')', default => 'pendiente de pago',
+                    })
+                    ->color(fn (Appointment $r) => match ($r->deposit_status) {
+                        'pagado' => 'success', 'reportado' => 'warning', default => 'danger'
+                    }),
                 TextEntry::make('status')->label('Estado')->badge(),
                 TextEntry::make('price')->label('Precio')->money('USD'),
                 TextEntry::make('source')->label('Origen')->badge()->color('gray'),
@@ -113,8 +150,9 @@ class AppointmentResource extends Resource
                 TextColumn::make('starts_at')->label('Fecha')->dateTime('D d/m · g:i A')->sortable()->weight('medium'),
                 TextColumn::make('customer.name')->label('Cliente')->searchable()
                     ->description(fn (Appointment $r) => Phone::display($r->customer->phone)),
-                TextColumn::make('service.name')->label('Servicio')->toggleable(),
-                TextColumn::make('staff.name')->label('Profesional')->toggleable()
+                TextColumn::make('party_size')->label('Personas')->alignCenter()->toggleable()->visible(fn () => static::mode()->asksPartySize()),
+                TextColumn::make('service.name')->label(fn () => static::mode()->offeringLabel())->toggleable(),
+                TextColumn::make('staff.name')->label(fn () => static::mode()->resourceLabel())->toggleable()
                     ->icon(Heroicon::Square2Stack)->iconColor(fn (Appointment $r) => Color::hex($r->staff->color)),
                 TextColumn::make('status')->label('Estado')->badge(),
                 TextColumn::make('whatsapp')->label('WhatsApp')->toggleable()

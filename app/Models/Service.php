@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\BookingMode;
 use App\Models\Concerns\BelongsToBusiness;
 use App\Models\Concerns\StoresDatesInUtc;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,7 +17,7 @@ class Service extends Model
     protected $attributes = ['is_active' => true, 'buffer_minutes' => 0, 'sort_order' => 0];
 
     protected $fillable = [
-        'business_id', 'name', 'description', 'duration_minutes', 'buffer_minutes', 'price',
+        'business_id', 'name', 'description', 'duration_minutes', 'buffer_minutes', 'price', 'price_unit',
         'deposit_amount', 'is_active', 'sort_order',
     ];
 
@@ -29,6 +30,27 @@ class Service extends Model
             'duration_minutes' => 'integer',
             'buffer_minutes' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Hospedaje: el precio es por noche y la duración no aplica (se reserva por fechas).
+        static::saving(function (Service $service): void {
+            $business = Business::find($service->business_id);
+
+            if ($business?->mode() === BookingMode::Stays) {
+                $service->duration_minutes = 1440;
+                $service->buffer_minutes = 0;
+                $service->price_unit = 'noche';
+            }
+
+            $service->duration_minutes ??= 30;
+        });
+    }
+
+    public function isPerNight(): bool
+    {
+        return $this->price_unit === 'noche';
     }
 
     public function staff(): BelongsToMany

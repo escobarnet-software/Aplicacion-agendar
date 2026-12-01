@@ -2,6 +2,7 @@
 
 namespace App\Filament\App\Pages;
 
+use App\Enums\BookingMode;
 use App\Filament\App\Actions\ExportExcelAction;
 use App\Filament\App\Resources\Appointments\Pages\CreateAppointment;
 use App\Filament\App\Widgets\AgendaCalendar;
@@ -9,6 +10,7 @@ use App\Models\Appointment;
 use App\Models\Staff;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
@@ -26,6 +28,11 @@ class Agenda extends Page
     protected static ?string $slug = 'agenda';
 
     protected static ?int $navigationSort = 10;
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return Filament::getTenant()?->mode() !== BookingMode::Orders;
+    }
 
     protected string $view = 'filament.app.pages.agenda';
 

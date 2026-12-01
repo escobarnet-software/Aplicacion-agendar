@@ -2,11 +2,14 @@
 
 namespace App\Filament\App\Resources\Services;
 
+use App\Enums\BookingMode;
+use App\Filament\App\Concerns\LabelsByMode;
 use App\Filament\App\Resources\Services\Pages\ManageServices;
 use App\Models\Service;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -37,9 +40,31 @@ class ServiceResource extends Resource
 
     protected static ?int $navigationSort = 10;
 
+    use LabelsByMode;
+
+    public static function getModelLabel(): string
+    {
+        return mb_strtolower(static::mode()->offeringLabel());
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return mb_strtolower(static::mode()->offeringLabel(true));
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return static::mode()->offeringLabel(true);
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return static::mode() !== BookingMode::Orders;
+    }
+
     public static function durationOptions(): array
     {
-        return collect([10, 15, 20, 30, 40, 45, 60, 75, 90, 120, 150, 180, 240])
+        return collect([10, 15, 20, 30, 40, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480, 720])
             ->mapWithKeys(fn ($m) => [$m => $m < 60 ? "{$m} min" : (intdiv($m, 60).' h'.($m % 60 ? ' '.($m % 60).' min' : ''))])
             ->all();
     }
@@ -50,7 +75,12 @@ class ServiceResource extends Resource
             Grid::make(['default' => 1, 'md' => 2])->schema([
                 TextInput::make('name')
                     ->label('Nombre')
-                    ->placeholder('Limpieza dental')
+                    ->placeholder(fn () => match (static::mode()) {
+                        BookingMode::Tables => 'Reserva de mesa',
+                        BookingMode::Spaces => 'Alquiler por 1 hora',
+                        BookingMode::Stays => 'Habitación doble',
+                        default => 'Limpieza dental',
+                    })
                     ->required()
                     ->maxLength(120)
                     ->columnSpanFull(),
@@ -61,19 +91,29 @@ class ServiceResource extends Resource
                     ->maxLength(255)
                     ->columnSpanFull(),
                 Select::make('duration_minutes')
-                    ->label('Duración')
+                    ->label(fn () => match (static::mode()) {
+                        BookingMode::Tables => 'Tiempo que se aparta la mesa',
+                        BookingMode::Spaces => 'Tiempo de alquiler',
+                        default => 'Duración',
+                    })
                     ->options(static::durationOptions())
-                    ->default(30)
+                    ->visible(fn () => static::mode() !== BookingMode::Stays)
+                    ->default(fn () => static::mode() === BookingMode::Tables ? 90 : 30)
                     ->required()
                     ->native(false),
                 Select::make('buffer_minutes')
-                    ->label('Tiempo de preparación después')
+                    ->visible(fn () => static::mode() !== BookingMode::Stays)
+                    ->label(fn () => static::mode() === BookingMode::Tables ? 'Tiempo para limpiar la mesa' : 'Tiempo de preparación después')
                     ->helperText('Limpieza o descanso entre clientes.')
                     ->options([0 => 'Sin tiempo extra', 5 => '5 min', 10 => '10 min', 15 => '15 min', 20 => '20 min', 30 => '30 min'])
                     ->default(0)
                     ->native(false),
                 TextInput::make('price')
-                    ->label('Precio')
+                    ->label(fn () => match (static::mode()) {
+                        BookingMode::Stays => 'Precio por noche',
+                        BookingMode::Tables => 'Precio (0 si reservar es gratis)',
+                        default => 'Precio',
+                    })
                     ->prefix('$')
                     ->numeric()
                     ->minValue(0)
@@ -81,14 +121,19 @@ class ServiceResource extends Resource
                     ->default(0)
                     ->required(),
                 TextInput::make('deposit_amount')
-                    ->label('Anticipo (opcional)')
+                    ->label('Anticipo fijo (opcional)')
                     ->prefix('$')
                     ->numeric()
                     ->minValue(0)
                     ->step(0.01)
-                    ->helperText('Solo informativo por ahora.'),
+                    ->visible(fn () => Filament::getTenant()?->canTakeDeposits())
+                    ->helperText('Si lo deja vacío se usa el porcentaje de Configuración → Anticipos.'),
                 CheckboxList::make('staff')
-                    ->label('¿Quién lo atiende?')
+                    ->label(fn () => match (static::mode()) {
+                        BookingMode::Appointments => '¿Quién lo atiende?',
+                        BookingMode::Stays => 'Habitaciones de este tipo',
+                        default => '¿En qué '.mb_strtolower(static::mode()->resourceLabel(true)).' aplica?',
+                    })
                     ->relationship('staff', 'name')
                     ->columns(2)
                     ->bulkToggleable()

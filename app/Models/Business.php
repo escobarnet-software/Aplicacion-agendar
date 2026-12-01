@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\BookingMode;
 use App\Enums\BusinessType;
 use App\Enums\SubscriptionState;
 use App\Models\Concerns\StoresDatesInUtc;
@@ -30,6 +31,24 @@ class Business extends Model implements HasAvatar, HasName
         'booking_message' => null,
         'max_active_per_client' => 3,
         'no_show_limit' => 3,
+        // Mesas
+        'max_party_size' => 10,
+        // Hospedaje
+        'checkin_time' => '15:00',
+        'checkout_time' => '12:00',
+        'max_nights' => 14,
+        // Pedidos para recoger
+        'orders_enabled' => false,
+        'orders_open' => '10:00',
+        'orders_close' => '20:00',
+        'orders_days' => [0, 1, 2, 3, 4, 5, 6],
+        'orders_prep_minutes' => 30,
+        'orders_per_slot' => 5,
+        // Anticipos (el cliente paga con el enlace o cuenta del propio negocio)
+        'deposit_required' => false,
+        'deposit_percent' => 0,
+        'deposit_link' => null,
+        'deposit_instructions' => null,
     ];
 
     protected $attributes = ['brand_color' => '#1D4ED8', 'timezone' => 'America/El_Salvador', 'extra_staff' => 0];
@@ -37,7 +56,7 @@ class Business extends Model implements HasAvatar, HasName
     protected $fillable = [
         'name', 'slug', 'type', 'logo_path', 'brand_color', 'phone', 'email', 'address',
         'municipality', 'department', 'timezone', 'plan_id', 'extra_staff', 'trial_ends_at',
-        'current_period_ends_at', 'suspended_at', 'suspension_reason', 'onboarded_at', 'settings',
+        'current_period_ends_at', 'suspended_at', 'suspension_reason', 'onboarded_at', 'settings', 'deposits_enabled',
     ];
 
     protected function casts(): array
@@ -49,6 +68,7 @@ class Business extends Model implements HasAvatar, HasName
             'current_period_ends_at' => 'datetime',
             'suspended_at' => 'datetime',
             'onboarded_at' => 'datetime',
+            'deposits_enabled' => 'boolean',
         ];
     }
 
@@ -162,6 +182,54 @@ class Business extends Model implements HasAvatar, HasName
     public function allSettings(): array
     {
         return array_merge(static::DEFAULT_SETTINGS, $this->settings ?? []);
+    }
+
+    // ---- Rubro ----
+
+    /** Cómo reserva este negocio (lo define su tipo). */
+    public function mode(): BookingMode
+    {
+        return ($this->type ?? BusinessType::Other)->mode();
+    }
+
+    /** Recibe pedidos para recoger: es su modo principal o lo activó (restaurantes, cafeterías). */
+    public function acceptsOrders(): bool
+    {
+        if ($this->mode() === BookingMode::Orders) {
+            return true;
+        }
+
+        return (bool) $this->setting('orders_enabled') && $this->planAllowsOrders();
+    }
+
+    public function planAllowsOrders(): bool
+    {
+        return $this->mode() === BookingMode::Orders || (bool) ($this->plan?->allows_orders);
+    }
+
+    /** Puede cobrar anticipo: su plan lo incluye o el administrador lo habilitó. */
+    public function canTakeDeposits(): bool
+    {
+        return $this->deposits_enabled || (bool) ($this->plan?->allows_deposits);
+    }
+
+    /** Anticipo que debe pagar el cliente para un precio dado (0 si no aplica). */
+    public function depositFor(float $price, ?float $fixed = null): float
+    {
+        if (! $this->canTakeDeposits() || ! $this->setting('deposit_required')) {
+            return 0.0;
+        }
+
+        if ($fixed !== null && $fixed > 0) {
+            return round(min($fixed, $price > 0 ? $price : $fixed), 2);
+        }
+
+        return round($price * ((int) $this->setting('deposit_percent', 0)) / 100, 2);
+    }
+
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class);
     }
 
     // ---- Suscripción ----

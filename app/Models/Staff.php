@@ -24,7 +24,7 @@ class Staff extends Model
     public const MODE_CUSTOM = 'personalizado';
 
     protected $fillable = [
-        'business_id', 'user_id', 'name', 'specialty', 'color', 'photo_path', 'is_active', 'schedule_mode', 'sort_order',
+        'business_id', 'user_id', 'name', 'specialty', 'capacity', 'color', 'photo_path', 'is_active', 'schedule_mode', 'sort_order',
     ];
 
     protected function casts(): array

@@ -2,7 +2,9 @@
 
 namespace App\Filament\App\Resources\Staff;
 
+use App\Enums\BookingMode;
 use App\Enums\UserRole;
+use App\Filament\App\Concerns\LabelsByMode;
 use App\Filament\App\Resources\Staff\Pages\CreateStaff;
 use App\Filament\App\Resources\Staff\Pages\EditStaff;
 use App\Filament\App\Resources\Staff\Pages\ListStaff;
@@ -55,16 +57,62 @@ class StaffResource extends Resource
 
     protected static ?int $navigationSort = 20;
 
+    use LabelsByMode;
+
+    public static function getModelLabel(): string
+    {
+        return mb_strtolower(static::mode()->resourceLabel());
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return mb_strtolower(static::mode()->resourceLabel(true));
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return static::mode()->resourceLabel(true);
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return static::mode() !== BookingMode::Orders;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
             Section::make('Datos')
                 ->columns(['default' => 1, 'md' => 2])
                 ->schema([
-                    TextInput::make('name')->label('Nombre')->placeholder('Dra. Ana Martínez')->required()->maxLength(120),
-                    TextInput::make('specialty')->label('Especialidad')->placeholder('Ortodoncista')->maxLength(120),
+                    TextInput::make('name')->label('Nombre')
+                        ->placeholder(fn () => match (static::mode()) {
+                            BookingMode::Tables => 'Mesa 4 (terraza)',
+                            BookingMode::Spaces => 'Cancha 1',
+                            BookingMode::Stays => 'Habitación 101',
+                            default => 'Dra. Ana Martínez',
+                        })->required()->maxLength(120),
+                    TextInput::make('specialty')
+                        ->label(fn () => static::mode() === BookingMode::Appointments ? 'Especialidad' : 'Descripción corta')
+                        ->placeholder(fn () => match (static::mode()) {
+                            BookingMode::Tables => 'Junto a la ventana',
+                            BookingMode::Spaces => 'Grama sintética, techada',
+                            BookingMode::Stays => 'Vista al mar, cama queen',
+                            default => 'Ortodoncista',
+                        })->maxLength(120),
+                    TextInput::make('capacity')
+                        ->label(fn () => match (static::mode()) {
+                            BookingMode::Tables => 'Personas (sillas)',
+                            BookingMode::Stays => 'Huéspedes máximos',
+                            default => 'Capacidad (personas)',
+                        })
+                        ->helperText(fn () => static::mode() === BookingMode::Tables ? 'Para una reserva se usa la mesa más pequeña donde quepan todos.' : null)
+                        ->numeric()->minValue(1)->maxValue(500)
+                        ->required(fn () => static::mode()->asksPartySize())
+                        ->visible(fn () => static::mode()->usesCapacity()),
                     ColorPicker::make('color')->label('Color en la agenda')->default('#2563EB')->required(),
                     Select::make('user_id')
+                        ->visible(fn () => static::mode() === BookingMode::Appointments)
                         ->label('Usuario para entrar al panel (opcional)')
                         ->helperText('Si lo vincula, este profesional verá solo su propia agenda.')
                         ->options(fn () => User::query()
@@ -79,9 +127,9 @@ class StaffResource extends Resource
                         ->disk('public')
                         ->directory('staff')
                         ->maxSize(2048),
-                    Toggle::make('is_active')->label('Recibe citas')->default(true),
+                    Toggle::make('is_active')->label(fn () => static::mode() === BookingMode::Appointments ? 'Recibe citas' : 'Disponible para reservar')->default(true),
                 ]),
-            Section::make('Servicios que atiende')
+            Section::make(fn () => static::mode() === BookingMode::Appointments ? 'Servicios que atiende' : static::mode()->offeringLabel(true).' que se pueden apartar aquí')
                 ->schema([
                     CheckboxList::make('services')
                         ->hiddenLabel()
