@@ -1,0 +1,22 @@
+{
+  "name": "puntual-cliente",
+  "private": true,
+  "version": "1.0.0",
+  "description": "App de Android para clientes: reservar y ver citas (envuelve /mi con Capacitor).",
+  "scripts": {
+    "configure": "node scripts/configure.mjs",
+    "android:add": "cap add android",
+    "android:assets": "capacitor-assets generate --android --iconBackgroundColor '#1D4ED8' --splashBackgroundColor '#FFFFFF' --splashBackgroundColorDark '#0B0C0E'",
+    "android:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/app": "7.1.2",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/splash-screen": "7.0.5"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "7.6.11"
+  }
+}

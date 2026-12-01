@@ -49,6 +49,12 @@ Los clientes reservan en línea las 24 horas y reciben recordatorios por WhatsAp
 
 Es una demo: el plan gratis se duerme tras 15 minutos sin uso (la primera visita tarda unos 50 segundos en despertar), la base de datos gratis vence a los 30 días y WhatsApp está en modo simulado (`WHATSAPP_FAKE=true`).
 
+## App de Android para clientes
+
+La app de teléfono es **solo para clientes** (buscar negocio, reservar, ver y cancelar citas). El panel del negocio y la administración siguen en la web.
+Está en `mobile/` (Capacitor) y abre `APP_URL/mi`. GitHub Actions la compila en cada cambio de `mobile/` y publica el APK en
+**Releases → «App de clientes (Android)»** (`puntual-cliente.apk`). Detalles y Play Store: [`mobile/README.md`](mobile/README.md).
+
 ## Instalación local
 
 ```bash

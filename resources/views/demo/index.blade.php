@@ -114,7 +114,9 @@
         <div class="rounded-3xl bg-white p-6 ring-1 ring-black/5">
             <h2 class="text-xl font-semibold">Instalar la app del cliente</h2>
             <p class="mt-1 text-[15px] text-slate-700">Abra <strong>{{ preg_replace('#^https?://#', '', url('/mi')) }}</strong> en el teléfono. En Android: menú ⋮ → <strong>Instalar app</strong>. En iPhone: Safari → Compartir → <strong>Agregar a inicio</strong>.</p>
-            <a href="{{ route('client.login') }}" class="{{ $btn }} mt-4 w-full bg-white text-ink ring-1 ring-slate-200">Abrir la app del cliente</a>
+            <a href="https://github.com/escobarnet-software/Aplicacion-agendar/releases/tag/app-cliente" class="{{ $btn }} mt-4 w-full bg-blue-700 text-white">Descargar app Android (APK)</a>
+            <p class="mt-2 text-sm text-slate-600">Descargue <strong>puntual-cliente.apk</strong>, ábralo y permita instalar desde esta fuente cuando Android lo pida.</p>
+            <a href="{{ route('client.login') }}" class="{{ $btn }} mt-3 w-full bg-white text-ink ring-1 ring-slate-200">Abrir la app del cliente en el navegador</a>
         </div>
     </section>
 
