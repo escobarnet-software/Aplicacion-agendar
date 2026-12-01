@@ -4,7 +4,10 @@ use App\Http\Controllers\PwaController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use App\Livewire\Booking\BookingPage;
 use App\Livewire\Booking\ManageAppointment;
+use App\Livewire\Client\BusinessDirectory;
 use App\Livewire\Client\ClientAuth;
+use App\Livewire\Client\ClientHome;
+use App\Livewire\Client\ClientProfile;
 use App\Livewire\Client\MyAppointments;
 use App\Models\Plan;
 use Illuminate\Support\Facades\Route;
@@ -24,12 +27,25 @@ Route::get('/c/{token}', ManageAppointment::class)
     ->middleware('throttle:manage-appointment')
     ->name('appointment.manage');
 
-// Cuenta del cliente final
-Route::middleware('throttle:manage-appointment')->group(function () {
-    Route::get('/cuenta/entrar', ClientAuth::class)->name('client.login');
-    Route::get('/cuenta/registro', ClientAuth::class)->name('client.register');
+// App de clientes (/mi): se instala en el teléfono como aplicación
+Route::prefix('mi')->group(function () {
+    Route::middleware('throttle:manage-appointment')->group(function () {
+        Route::get('/entrar', ClientAuth::class)->name('client.login');
+        Route::get('/registro', ClientAuth::class)->name('client.register');
+    });
+
+    Route::get('/manifest.webmanifest', [PwaController::class, 'clientApp'])->name('pwa.manifest.client');
+
+    Route::middleware('auth:client')->group(function () {
+        Route::get('/', ClientHome::class)->name('client.home');
+        Route::get('/buscar', BusinessDirectory::class)->name('client.search');
+        Route::get('/citas', MyAppointments::class)->name('client.appointments');
+        Route::get('/perfil', ClientProfile::class)->name('client.profile');
+    });
 });
-Route::get('/cuenta', MyAppointments::class)->middleware('auth:client')->name('client.appointments');
+Route::redirect('/cuenta', '/mi');
+Route::redirect('/cuenta/entrar', '/mi/entrar');
+Route::redirect('/cuenta/registro', '/mi/registro');
 
 // PWA
 Route::get('/manifest.webmanifest', [PwaController::class, 'manifest'])->name('pwa.manifest');

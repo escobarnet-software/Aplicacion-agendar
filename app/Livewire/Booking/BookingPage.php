@@ -83,6 +83,10 @@ class BookingPage extends Component
         $business = Business::where('slug', $slug)->firstOrFail();
         $this->businessId = $business->id;
         $this->startedAt = now()->timestamp;
+
+        if (request()->query('desde') === 'app') {
+            session(['from_client_app' => true]);
+        }
         $this->boot();
     }
 

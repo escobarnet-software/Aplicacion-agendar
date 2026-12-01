@@ -3,18 +3,14 @@
     use App\Enums\AppointmentStatus;
     $fmt = fn ($a) => ucfirst($a->localStart()->translatedFormat('l j \d\e F')).', '.$a->localStart()->format('g:i').' '.($a->localStart()->hour < 12 ? 'a. m.' : 'p. m.');
 @endphp
-<div class="mx-auto w-full max-w-xl px-4 pb-12 pt-6 sm:pt-10">
-    <header class="flex items-center justify-between gap-3">
-        <a href="{{ route('home') }}" class="flex items-center gap-2 font-semibold"><x-logo-mark :size="28" />{{ config('saas.name') }}</a>
-        <button type="button" wire:click="logout" class="press h-11 rounded-lg px-3 text-sm text-slate-600 hover:text-ink">Cerrar sesión</button>
+<div class="app-content mx-auto min-h-svh w-full max-w-xl">
+    <header class="app-safe-top bg-white px-5 pb-5 pt-4">
+        <h1 class="text-[26px] font-semibold tracking-tight">Mis citas</h1>
+        <p class="mt-1 text-[15px] text-slate-600">En todos los negocios donde ha reservado.</p>
     </header>
+    <div class="px-5">
 
-    <section class="mt-6 rounded-3xl bg-white p-5 ring-1 ring-black/5">
-        <p class="text-xl font-semibold tracking-tight">Hola, {{ \Illuminate\Support\Str::before(trim($client->name), ' ') }}</p>
-        <p class="mt-1 text-sm text-slate-600">DUI {{ $client->maskedDui() }} · {{ Phone::display($client->phone) }} · {{ $client->email }}</p>
-    </section>
-
-    <h1 class="mt-8 text-xl font-semibold">Próximas citas</h1>
+    <h2 class="mt-6 text-lg font-semibold">Próximas</h2>
     @forelse ($upcoming as $a)
         <article class="enter mt-3 rounded-2xl bg-white p-4 ring-1 ring-black/5">
             <div class="flex items-start justify-between gap-3">
@@ -50,4 +46,6 @@
             @endforeach
         </ul>
     @endif
+    </div>
+    <x-client-tabbar active="appointments" />
 </div>

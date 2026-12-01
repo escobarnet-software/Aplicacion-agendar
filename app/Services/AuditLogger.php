@@ -12,7 +12,7 @@ class AuditLogger
 {
     public function log(string $action, ?Model $subject = null, array $meta = [], ?Business $business = null): AuditLog
     {
-        $user = Auth::user();
+        $user = Auth::guard('web')->user();
         $impersonatorId = null;
 
         if ($user && Impersonation::isImpersonating()) {

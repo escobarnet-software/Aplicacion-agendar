@@ -40,7 +40,8 @@ class BusinessScope implements Scope
             return $current;
         }
 
-        $user = Auth::user();
+        // Siempre la sesión del panel (guard web); la de clientes no cuenta aquí.
+        $user = Auth::guard('web')->user();
 
         if ($user !== null && ! $user->isSuperAdmin()) {
             // Un usuario sin negocio no ve nada (id imposible).

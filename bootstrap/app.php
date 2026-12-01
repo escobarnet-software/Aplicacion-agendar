@@ -14,7 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->preventRequestForgery(except: ['webhooks/*']);
         $middleware->trustProxies(at: '*');
-        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('cuenta*') ? route('client.login') : url('/app/login'));
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('mi*') ? route('client.login') : url('/app/login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

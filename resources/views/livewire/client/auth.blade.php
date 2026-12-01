@@ -1,9 +1,9 @@
-<div class="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center px-4 py-10">
+<div class="app-safe-top mx-auto flex min-h-svh w-full max-w-md flex-col justify-center px-5 py-10">
     <a href="{{ route('home') }}" class="mx-auto flex items-center gap-2 font-semibold"><x-logo-mark :size="32" />{{ config('saas.name') }}</a>
 
     <main class="enter mt-8 rounded-3xl bg-white p-6 ring-1 ring-black/5 sm:p-8">
-        <h1 class="text-2xl font-semibold tracking-tight">{{ $mode === 'register' ? 'Crear mi cuenta' : 'Mis citas' }}</h1>
-        <p class="mt-1 text-[15px] text-slate-600">{{ $mode === 'register' ? 'Con su DUI, una sola vez. Le sirve en todos los negocios.' : 'Entre para ver, confirmar o cambiar sus citas.' }}</p>
+        <h1 class="text-2xl font-semibold tracking-tight">{{ $mode === 'register' ? 'Crear mi cuenta' : 'Bienvenido' }}</h1>
+        <p class="mt-1 text-[15px] text-slate-600">{{ $mode === 'register' ? 'Con su DUI, una sola vez. Le sirve en todos los negocios.' : 'Entre para reservar y ver sus citas en clínicas, barberías y salones.' }}</p>
 
         @if ($mode === 'register')
             <form wire:submit="register" class="mt-6 grid gap-4" novalidate>

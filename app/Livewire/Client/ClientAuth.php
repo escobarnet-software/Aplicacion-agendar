@@ -10,7 +10,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /** Entrar o crear la cuenta de cliente (fuera del flujo de reserva). */
-#[Layout('layouts.booking')]
+#[Layout('layouts.client-app')]
 class ClientAuth extends Component
 {
     #[Url(as: 'modo')]
@@ -31,7 +31,7 @@ class ClientAuth extends Component
     public function mount(): void
     {
         if (Auth::guard('client')->check()) {
-            $this->redirectRoute('client.appointments', navigate: false);
+            $this->redirectRoute('client.home');
         }
 
         $this->mode = request()->routeIs('client.register') ? 'register' : $this->mode;
@@ -55,18 +55,17 @@ class ClientAuth extends Component
         }
 
         session()->regenerate();
-        $this->redirectRoute('client.appointments');
+        $this->redirectIntended(route('client.home'));
     }
 
     public function register(RegisterClientAccount $register): void
     {
         $register->handle($this->only(['name', 'dui', 'phone', 'email', 'password', 'password_confirmation']));
-        $this->redirectRoute('client.appointments');
+        $this->redirectIntended(route('client.home'));
     }
 
     public function render()
     {
-        return view('livewire.client.auth')->title($this->mode === 'register' ? 'Crear mi cuenta' : 'Entrar a mis citas')
-            ->layoutData(['business' => null, 'noindex' => true]);
+        return view('livewire.client.auth')->title($this->mode === 'register' ? 'Crear mi cuenta' : 'Entrar');
     }
 }

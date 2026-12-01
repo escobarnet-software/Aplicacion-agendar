@@ -119,10 +119,11 @@ it('limita las citas activas por cliente en un negocio', function () {
 
 it('el cliente ve sus citas en su portal', function () {
     bookThrough($this);
+    $this->actingAs(Auth::guard('client')->user(), 'client');
 
-    $this->get('/cuenta')->assertOk()->assertSee($this->business->name)->assertSee('Próximas citas');
+    $this->get('/mi/citas')->assertOk()->assertSee($this->business->name)->assertSee('Próximas');
     Auth::guard('client')->logout();
-    $this->get('/cuenta')->assertRedirect('/cuenta/entrar');
+    $this->get('/mi/citas')->assertRedirect('/mi/entrar');
 });
 
 it('descarta envíos de bots que llenan el honeypot', function () {

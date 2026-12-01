@@ -49,6 +49,30 @@ class PwaController extends Controller
         ]);
     }
 
+    /** Manifest de la app de clientes: reservar y ver citas en cualquier negocio. */
+    public function clientApp(): JsonResponse
+    {
+        return $this->json([
+            'id' => '/mi',
+            'name' => config('saas.name').' — Mis citas',
+            'short_name' => config('saas.name'),
+            'description' => 'Reserve y administre sus citas en clínicas, barberías y salones de El Salvador.',
+            'start_url' => '/mi',
+            'scope' => '/',
+            'display' => 'standalone',
+            'orientation' => 'portrait',
+            'background_color' => '#F6F7F9',
+            'theme_color' => '#FFFFFF',
+            'lang' => 'es-SV',
+            'categories' => ['lifestyle', 'health', 'productivity'],
+            'icons' => $this->icons(),
+            'shortcuts' => [
+                ['name' => 'Reservar cita', 'url' => '/mi/buscar', 'icons' => [['src' => asset('icons/icon-192.png'), 'sizes' => '192x192']]],
+                ['name' => 'Mis citas', 'url' => '/mi/citas', 'icons' => [['src' => asset('icons/icon-192.png'), 'sizes' => '192x192']]],
+            ],
+        ]);
+    }
+
     protected function icons(): array
     {
         return [

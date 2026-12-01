@@ -8,6 +8,13 @@
 @endphp
 
 <div class="mx-auto flex min-h-svh w-full max-w-xl flex-col px-4 pb-10 pt-6 sm:pt-10">
+    @if (session('from_client_app'))
+        <a href="{{ route('client.search') }}" class="press -ml-2 -mt-2 mb-3 inline-flex h-11 items-center gap-1 self-start rounded-lg px-2 text-[15px] font-medium text-slate-600 hover:text-ink">
+            <svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>
+            Volver a la app
+        </a>
+    @endif
+
     {{-- Encabezado del negocio --}}
     <header class="flex items-center gap-3.5">
         @if ($business->logoUrl())
@@ -55,6 +62,7 @@
                 <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Precio</dt><dd class="text-right font-medium tabular-nums">${{ number_format($a->price, 2) }}</dd></div>
             </dl>
             <a href="{{ $a->manageUrl() }}" class="press brand-bg mt-6 flex h-12 items-center justify-center rounded-xl font-medium">Ver o cambiar mi cita</a>
+            <a href="{{ route('client.appointments') }}" class="press mt-3 flex h-12 items-center justify-center rounded-xl font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">Ir a mis citas</a>
             <a href="{{ route('booking.show', $business->slug) }}" class="press mt-3 flex h-12 items-center justify-center rounded-xl font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">Reservar otra cita</a>
         </section>
     @else
