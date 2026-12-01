@@ -2,6 +2,7 @@
 
 use App\Actions\BookAppointment;
 use App\Actions\ConfirmAppointment;
+use App\Actions\MarkAppointmentOutcome;
 use App\Enums\AppointmentStatus;
 use App\Enums\MessageTemplate;
 use App\Jobs\SendAppointmentMessage;
@@ -9,6 +10,7 @@ use App\Livewire\Booking\BookingPage;
 use App\Livewire\Booking\ManageAppointment;
 use App\Models\Appointment;
 use App\Models\ClientAccount;
+use App\Models\Customer;
 use App\Support\Phone;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Queue;
@@ -231,4 +233,69 @@ it('avisa al dueño en el panel cuando alguien reserva en línea', function () {
         ->and($owner->notifications()->first()->data['title'])->toContain('Nueva solicitud de cita');
 
     $this->actingAs($owner)->get('/app/clinica-prueba/citas?tab=en_linea')->assertOk();
+});
+
+// ---- Seguridad contra reservas a lo loco ----
+
+function tryBook($test, string $date, string $time = '09:00')
+{
+    return Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
+        ->call('selectService', $test->service->id)->call('selectDate', $date)->call('selectSlot', $time)
+        ->tap(fn () => $test->travel(5)->seconds())
+        ->call('book');
+}
+
+it('no deja pedir dos citas el mismo día en el mismo negocio', function () {
+    bookThrough($this)->assertSet('step', 'done');
+
+    tryBook($this, '2026-12-08', '11:00')->assertHasErrors('form');
+    expect(Appointment::withoutGlobalScopes()->count())->toBe(1);
+});
+
+it('no deja tener más de 3 solicitudes sin confirmar en total', function () {
+    $this->business->update(['settings' => ['max_active_per_client' => 10]]);
+    Auth::guard('client')->login(clientAccount());
+
+    foreach (['2026-12-08', '2026-12-09', '2026-12-10'] as $d) {
+        tryBook($this, $d)->assertSet('step', 'done');
+    }
+
+    tryBook($this, '2026-12-11')->assertHasErrors('form');
+    expect(Appointment::withoutGlobalScopes()->count())->toBe(3);
+});
+
+it('un cliente bloqueado por el negocio no puede pedir citas en línea', function () {
+    $client = clientAccount();
+    Auth::guard('client')->login($client);
+    Customer::withoutGlobalScopes()->create([
+        'business_id' => $this->business->id, 'client_account_id' => $client->id, 'name' => $client->name, 'phone' => $client->phone, 'blocked_at' => now(),
+    ]);
+
+    tryBook($this, '2026-12-08')->assertHasErrors('form');
+    expect(Appointment::withoutGlobalScopes()->count())->toBe(0);
+});
+
+it('se bloquea solo al llegar a 3 inasistencias', function () {
+    bookThrough($this);
+    $customer = Appointment::withoutGlobalScopes()->sole()->customer;
+    $customer->update(['no_show_count' => 2]);
+
+    $this->travelTo(sv('2026-12-08 12:00'));
+    app(MarkAppointmentOutcome::class)->handle(Appointment::withoutGlobalScopes()->sole(), AppointmentStatus::NoShow);
+
+    expect($customer->fresh()->blocked_at)->not->toBeNull()
+        ->and($customer->fresh()->block_reason)->toContain('3 veces');
+});
+
+it('quien cancela muchas citas seguidas queda en pausa una semana', function () {
+    $this->business->update(['settings' => ['max_active_per_client' => 10]]);
+    Auth::guard('client')->login(clientAccount());
+
+    foreach (['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'] as $d) {
+        tryBook($this, $d)->assertSet('step', 'done');
+        $a = Appointment::withoutGlobalScopes()->latest('id')->first();
+        Livewire::test(ManageAppointment::class, ['token' => $a->public_token])->call('cancel');
+    }
+
+    tryBook($this, '2026-12-12')->assertHasErrors('form');
 });

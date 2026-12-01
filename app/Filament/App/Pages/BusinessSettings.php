@@ -135,6 +135,10 @@ class BusinessSettings extends Page
                                 ->helperText('Cuántas citas futuras puede tener a la vez una misma persona (cuenta con DUI).')
                                 ->options([1 => '1 cita', 2 => '2 citas', 3 => '3 citas', 5 => '5 citas', 10 => '10 citas'])
                                 ->required()->native(false),
+                            Select::make('settings.no_show_limit')->label('Bloquear reservas en línea tras')
+                                ->helperText('Si alguien falta sin avisar estas veces, ya no puede pedir citas en línea. Usted lo desbloquea en Clientes.')
+                                ->options([0 => 'Nunca bloquear', 2 => '2 inasistencias', 3 => '3 inasistencias', 4 => '4 inasistencias', 5 => '5 inasistencias'])
+                                ->required()->native(false),
                             Textarea::make('settings.booking_message')->label('Mensaje en su página de reservas (opcional)')
                                 ->placeholder('Le pedimos llegar 10 minutos antes de su cita.')
                                 ->rows(2)->maxLength(300)->columnSpanFull(),
@@ -142,7 +146,7 @@ class BusinessSettings extends Page
                     ]),
                     Tab::make('Recordatorios')->icon(Heroicon::OutlinedBellAlert)->schema([
                         Section::make()->schema([
-                            Toggle::make('reminder_24h_info')->label('Recordatorio 24 horas antes, con botones Confirmar y Cancelar')
+                            Toggle::make('reminder_24h_info')->label('Recordatorio 24 horas antes, con botones «Sí asistiré» y «Cancelar»')
                                 ->default(true)->disabled()->dehydrated(false)
                                 ->helperText('Siempre activo: es el que más reduce las inasistencias.'),
                             Toggle::make('settings.reminder_2h_enabled')->label('Recordatorio 2 horas antes'),
@@ -160,7 +164,7 @@ class BusinessSettings extends Page
         $oldSlug = $business->slug;
 
         $settings = $data['settings'] ?? [];
-        foreach (['slot_interval', 'min_notice_minutes', 'max_days_ahead', 'cancellation_notice_hours', 'max_active_per_client'] as $int) {
+        foreach (['slot_interval', 'min_notice_minutes', 'max_days_ahead', 'cancellation_notice_hours', 'max_active_per_client', 'no_show_limit'] as $int) {
             $settings[$int] = (int) $settings[$int];
         }
         $settings['booking_enabled'] = (bool) ($settings['booking_enabled'] ?? true);

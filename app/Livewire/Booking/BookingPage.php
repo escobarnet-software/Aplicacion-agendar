@@ -6,7 +6,6 @@ use App\Actions\BookAppointment;
 use App\Actions\LoginClientAccount;
 use App\Actions\RegisterClientAccount;
 use App\Enums\AppointmentSource;
-use App\Enums\AppointmentStatus;
 use App\Exceptions\BusinessReadOnlyException;
 use App\Exceptions\SlotUnavailableException;
 use App\Models\Appointment;
@@ -17,6 +16,7 @@ use App\Models\Customer;
 use App\Models\Service;
 use App\Models\Staff;
 use App\Services\AvailabilityService;
+use App\Services\BookingGuard;
 use App\Support\CurrentBusiness;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -340,21 +340,6 @@ class BookingPage extends Component
 
         $this->validate(['notes' => ['nullable', 'string', 'max:300']]);
 
-        // Máximo de citas activas por cliente en este negocio (evita reservas por gusto).
-        $max = (int) $this->business->setting('max_active_per_client', 3);
-        $active = Appointment::withoutGlobalScopes()
-            ->where('business_id', $this->businessId)
-            ->whereHas('customer', fn ($q) => $q->withoutGlobalScopes()->where('client_account_id', $client->id))
-            ->whereIn('status', [AppointmentStatus::Pending->value, AppointmentStatus::Confirmed->value])
-            ->where('starts_at', '>', now())
-            ->count();
-
-        if ($active >= $max) {
-            $this->addError('form', "Ya tiene {$active} citas activas en este negocio. Puede ver o cancelar alguna desde «Mis citas».");
-
-            return;
-        }
-
         if (! $this->chosenSlot || ! $this->service) {
             $this->step = 'time';
 
@@ -363,6 +348,13 @@ class BookingPage extends Component
 
         [$time, $staffId] = explode('|', $this->chosenSlot);
         $start = CarbonImmutable::parse("{$this->date} {$time}", $this->business->timezone);
+
+        // Reglas contra reservas a lo loco (bloqueos, límites, pausas). Ver App\Services\BookingGuard.
+        if ($reason = app(BookingGuard::class)->check($client, $this->business, $start)) {
+            $this->addError('form', $reason);
+
+            return;
+        }
         $staff = $this->staff ?? $this->staffOptions->firstWhere('id', (int) $staffId);
 
         $customer = Customer::withoutGlobalScopes()->firstOrNew(['business_id' => $this->businessId, 'phone' => $client->phone]);

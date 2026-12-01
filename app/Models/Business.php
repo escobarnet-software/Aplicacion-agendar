@@ -29,6 +29,7 @@ class Business extends Model implements HasAvatar, HasName
         'booking_enabled' => true,
         'booking_message' => null,
         'max_active_per_client' => 3,
+        'no_show_limit' => 3,
     ];
 
     protected $attributes = ['brand_color' => '#1D4ED8', 'timezone' => 'America/El_Salvador', 'extra_staff' => 0];

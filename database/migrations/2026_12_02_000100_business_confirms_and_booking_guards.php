@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -9,6 +10,14 @@ return new class extends Migration
     public function up(): void
     {
         // El cliente entra con teléfono o DUI: el correo pasa a ser opcional y el teléfono único.
+        // Si ya había cuentas repetidas con el mismo teléfono, se queda la más antigua con él;
+        // las demás siguen entrando con su DUI y pueden corregir su teléfono en «Perfil».
+        $dupes = DB::table('client_accounts')->select('phone')->groupBy('phone')->havingRaw('count(*) > 1')->pluck('phone');
+        foreach ($dupes as $phone) {
+            DB::table('client_accounts')->where('phone', $phone)->orderBy('id')->skip(1)->take(PHP_INT_MAX)->pluck('id')
+                ->each(fn ($id) => DB::table('client_accounts')->where('id', $id)->update(['phone' => substr($phone, 0, 12).'#'.$id]));
+        }
+
         Schema::table('client_accounts', function (Blueprint $table) {
             $table->string('email')->nullable()->change();
             $table->unique('phone');

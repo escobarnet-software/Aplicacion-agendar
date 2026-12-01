@@ -9,12 +9,14 @@ use App\Models\Customer;
 use App\Rules\SalvadoranPhone;
 use App\Support\Phone;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -93,6 +95,9 @@ class CustomerResource extends Resource
                     ->color(fn (int $state) => $state === 0 ? 'success' : ($state < 3 ? 'warning' : 'danger')),
                 IconEntry::make('whatsapp_consent_at')->label('Acepta WhatsApp')->boolean()
                     ->state(fn (Customer $r) => $r->hasWhatsappConsent()),
+                TextEntry::make('blocked_at')->label('Reservas en línea')->badge()
+                    ->state(fn (Customer $r) => $r->blocked_at ? 'Bloqueado: '.($r->block_reason ?: 'por el negocio') : 'Permitidas')
+                    ->color(fn (Customer $r) => $r->blocked_at ? 'danger' : 'success')->columnSpan(2),
                 TextEntry::make('notes')->label('Notas')->placeholder('Sin notas')->columnSpanFull(),
             ]),
         ]);
@@ -113,15 +118,21 @@ class CustomerResource extends Resource
                     ->state(fn (Customer $r) => $r->client_account_id !== null)->toggleable(),
                 IconColumn::make('whatsapp_consent_at')->label('WhatsApp')->boolean()->alignCenter()
                     ->state(fn (Customer $r) => $r->hasWhatsappConsent()),
+                TextColumn::make('blocked_at')->label('Reservas en línea')->badge()->alignCenter()
+                    ->state(fn (Customer $r) => $r->blocked_at ? 'Bloqueado' : 'Permitidas')
+                    ->color(fn (Customer $r) => $r->blocked_at ? 'danger' : 'gray')
+                    ->tooltip(fn (Customer $r) => $r->block_reason),
                 TextColumn::make('created_at')->label('Cliente desde')->date('d/m/Y')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 Filter::make('no_shows')->label('Con inasistencias')
                     ->query(fn (Builder $query) => $query->where('no_show_count', '>', 0)),
+                Filter::make('blocked')->label('Bloqueados')
+                    ->query(fn (Builder $query) => $query->whereNotNull('blocked_at')),
                 Filter::make('no_consent')->label('Sin permiso de WhatsApp')
                     ->query(fn (Builder $query) => $query->whereNull('whatsapp_consent_at')),
             ])
-            ->recordActions([ViewAction::make()])
+            ->recordActions([ViewAction::make(), static::blockAction(), static::unblockAction()])
             ->emptyStateIcon(Heroicon::OutlinedUsers)
             ->emptyStateHeading('Todavía no hay clientes')
             ->emptyStateDescription('Se agregan solos cuando reservan, o puede importarlos desde un archivo CSV.');
@@ -138,6 +149,37 @@ class CustomerResource extends Resource
             'index' => ListCustomers::route('/'),
             'view' => ViewCustomer::route('/{record}'),
         ];
+    }
+
+    /** Impide que este cliente pida citas en línea (el negocio sí puede seguir agendándolo). */
+    public static function blockAction(): Action
+    {
+        return Action::make('block')
+            ->label('Bloquear reservas en línea')
+            ->icon(Heroicon::OutlinedNoSymbol)
+            ->color('danger')
+            ->visible(fn (Customer $record) => ! $record->blocked_at && auth()->user()->managesAllAppointments())
+            ->schema([TextInput::make('reason')->label('Motivo (solo lo ve su equipo)')->maxLength(200)->placeholder('Reserva y no llega')])
+            ->modalDescription('Ya no podrá pedir citas en su página ni en la app. Usted sí puede seguir creándole citas desde el panel.')
+            ->action(function (Customer $record, array $data) {
+                $record->forceFill(['blocked_at' => now(), 'block_reason' => $data['reason'] ?: 'Bloqueado por el negocio'])->save();
+                Notification::make()->success()->title('Cliente bloqueado para reservas en línea')->send();
+            });
+    }
+
+    public static function unblockAction(): Action
+    {
+        return Action::make('unblock')
+            ->label('Desbloquear')
+            ->icon(Heroicon::OutlinedLockOpen)
+            ->color('success')
+            ->visible(fn (Customer $record) => (bool) $record->blocked_at && auth()->user()->managesAllAppointments())
+            ->requiresConfirmation()
+            ->modalDescription('Podrá volver a pedir citas en línea. Su contador de inasistencias vuelve a cero.')
+            ->action(function (Customer $record) {
+                $record->forceFill(['blocked_at' => null, 'block_reason' => null, 'no_show_count' => 0])->save();
+                Notification::make()->success()->title('Cliente desbloqueado')->send();
+            });
     }
 
     /** Guarda el consentimiento como fecha (evidencia), no como booleano. */

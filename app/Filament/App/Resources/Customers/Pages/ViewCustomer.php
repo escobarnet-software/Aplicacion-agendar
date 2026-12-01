@@ -14,6 +14,8 @@ class ViewCustomer extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            CustomerResource::blockAction(),
+            CustomerResource::unblockAction(),
             EditAction::make()->slideOver()
                 ->using(function (Customer $record, array $data, EditAction $action) {
                     $consent = (bool) ($action->getSchema()?->getRawState()['whatsapp_consent'] ?? false);
