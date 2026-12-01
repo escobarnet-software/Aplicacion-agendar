@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\AppointmentStatus;
 use App\Enums\MessageTemplate;
 use App\Jobs\SendAppointmentMessage;
+use App\Jobs\SendReceiptEmail;
 use App\Models\Appointment;
 use App\Services\AuditLogger;
 
@@ -29,6 +30,7 @@ class ConfirmAppointment
         app(AuditLogger::class)->log('cita.confirmada', $appointment, [], $appointment->business);
 
         SendAppointmentMessage::dispatch($appointment->id, MessageTemplate::BookingConfirmation)->afterCommit();
+        SendReceiptEmail::forAppointment($appointment, 'confirmada');
 
         return $appointment;
     }

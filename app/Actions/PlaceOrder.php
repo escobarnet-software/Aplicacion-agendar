@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Exceptions\BusinessReadOnlyException;
 use App\Exceptions\SlotUnavailableException;
 use App\Jobs\SendOrderMessage;
+use App\Jobs\SendReceiptEmail;
 use App\Models\Business;
 use App\Models\Customer;
 use App\Models\Order;
@@ -85,6 +86,7 @@ class PlaceOrder
         });
 
         SendOrderMessage::dispatch($order->id, $byBusiness ? MessageTemplate::OrderConfirmed : MessageTemplate::OrderReceived)->afterCommit();
+        SendReceiptEmail::forOrder($order, $byBusiness ? 'confirmado' : 'recibido');
 
         if (! $byBusiness) {
             try {
@@ -117,6 +119,16 @@ class PlaceOrder
 
         if ($template) {
             SendOrderMessage::dispatch($order->id, $template)->afterCommit();
+        }
+
+        $event = match ($to) {
+            OrderStatus::Confirmed => 'confirmado',
+            OrderStatus::Ready => 'listo',
+            OrderStatus::Cancelled => 'cancelado',
+            default => null,
+        };
+        if ($event) {
+            SendReceiptEmail::forOrder($order, $event);
         }
 
         return $order;

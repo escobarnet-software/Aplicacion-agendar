@@ -4,6 +4,7 @@ namespace App\Livewire\Client;
 
 use App\Models\ClientAccount;
 use App\Rules\SalvadoranPhone;
+use App\Services\ClientVerification;
 use App\Support\Phone;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -49,10 +50,32 @@ class ClientProfile extends Component
                     $fail('Ese teléfono ya lo usa otra cuenta.');
                 }
             }],
-            'email' => ['nullable', 'email', 'max:255', Rule::unique('client_accounts', 'email')->ignore($c->id)],
-        ], ['email.unique' => 'Ese correo ya lo usa otra cuenta.']);
+            'email' => ['required', 'email', 'max:255', Rule::unique('client_accounts', 'email')->ignore($c->id)],
+        ], ['email.unique' => 'Ese correo ya lo usa otra cuenta.', 'email.required' => 'El correo es obligatorio: ahí le llegan sus comprobantes.']);
 
-        $c->update(['name' => trim($this->name), 'phone' => Phone::normalize($this->phone), 'email' => filled($this->email) ? strtolower(trim($this->email)) : null]);
+        $email = strtolower(trim($this->email));
+        $phone = Phone::normalize($this->phone);
+        $changed = [];
+        if ($email !== $c->email) {
+            $changed['email_verified_at'] = null;
+        }
+        if ($phone !== $c->phone) {
+            $changed['phone_verified_at'] = null;
+        }
+
+        $c->forceFill(['name' => trim($this->name), 'phone' => $phone, 'email' => $email] + $changed)->save();
+
+        // Correo o teléfono nuevos: hay que confirmarlos con un código antes de seguir.
+        if ($changed !== []) {
+            $codes = app(ClientVerification::class)->send($c->fresh());
+            if (is_array($codes) && ClientVerification::showCodesOnScreen()) {
+                session(['demo_codes' => $codes]);
+            }
+            $this->redirectRoute('client.verify');
+
+            return;
+        }
+
         $this->saved = 'Sus datos quedaron guardados.';
     }
 

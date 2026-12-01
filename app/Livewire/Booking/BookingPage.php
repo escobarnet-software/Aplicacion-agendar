@@ -324,6 +324,12 @@ class BookingPage extends Component
             return;
         }
 
+        if (! $client->isVerified()) {
+            $this->addError('form', 'Active su cuenta con los códigos que le enviamos a su correo y a su WhatsApp.');
+
+            return;
+        }
+
         $this->validate(['notes' => ['nullable', 'string', 'max:300'], 'occasion' => ['nullable', 'in:Cumpleaños,Aniversario,Negocios,Cita romántica,Otra']]);
 
         if (! $this->chosenSlot || ! $this->service) {

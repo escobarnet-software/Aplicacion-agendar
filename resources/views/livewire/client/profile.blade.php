@@ -11,7 +11,7 @@
 
         <form wire:submit="save" class="grid gap-4 rounded-3xl bg-white p-5 ring-1 ring-black/5" novalidate>
             <h2 class="font-semibold">Mis datos</h2>
-            @foreach ([['name', 'Nombre completo', 'text', 'name'], ['phone', 'WhatsApp', 'tel', 'tel-national'], ['email', 'Correo (opcional)', 'email', 'email']] as [$f, $label, $type, $auto])
+            @foreach ([['name', 'Nombre completo', 'text', 'name'], ['phone', 'WhatsApp', 'tel', 'tel-national'], ['email', 'Correo electrónico', 'email', 'email']] as [$f, $label, $type, $auto])
                 <div>
                     <label for="{{ $f }}" class="mb-1.5 block text-sm font-medium">{{ $label }}</label>
                     <input id="{{ $f }}" type="{{ $type }}" wire:model="{{ $f }}" autocomplete="{{ $auto }}" @if ($f === 'phone') inputmode="numeric" data-mask="phone" maxlength="9" @endif class="field" @error($f) aria-invalid="true" aria-describedby="{{ $f }}-e" @enderror>

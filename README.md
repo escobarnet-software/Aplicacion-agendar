@@ -49,6 +49,16 @@ Los clientes reservan en línea las 24 horas y reciben recordatorios por WhatsAp
 
 Es una demo: el plan gratis se duerme tras 15 minutos sin uso (la primera visita tarda unos 50 segundos en despertar), la base de datos gratis vence a los 30 días y WhatsApp está en modo simulado (`WHATSAPP_FAKE=true`).
 
+## Cuenta del cliente: correo obligatorio y verificación con dos códigos
+
+Al crear su cuenta, el cliente da nombre, DUI, WhatsApp, **correo (obligatorio)** y contraseña. Recibe **dos códigos de 6 números**: uno por correo y otro por WhatsApp. Hasta escribir los dos no puede usar la app ni reservar. Los códigos se guardan cifrados, vencen en 15 minutos, aceptan 5 intentos y se pueden reenviar cada 60 segundos (máximo 5 por hora). Si cambia su correo o teléfono en «Perfil», debe confirmarlo de nuevo.
+
+- **Correo:** configure SMTP (`MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`). Sirve Amazon SES, Brevo, Mailgun o el correo de su dominio.
+- **WhatsApp:** los códigos salen del número de la plataforma (`WHATSAPP_PLATFORM_PHONE_NUMBER_ID`, `WHATSAPP_PLATFORM_TOKEN`) con una plantilla de **Autenticación** aprobada en Meta (`WHATSAPP_TPL_CODE`).
+- **Demostración** (`SAAS_DEMO=true`): no se envía nada real; los códigos se muestran en pantalla.
+
+**Comprobantes por correo:** el cliente recibe un correo en cada paso: solicitud recibida, confirmada, cancelada, y en pedidos: recibido, confirmado, listo y cancelado. Incluyen los datos, el anticipo y el enlace al detalle.
+
 ## Rubros: citas, mesas, espacios, hospedaje y pedidos
 
 Al registrarse, el negocio elige su **tipo** (33 tipos agrupados). El tipo define el **modo de reserva**; el motor es el mismo (agenda sin choques), pero cambian los pasos, las palabras y lo que se pide.

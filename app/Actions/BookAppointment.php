@@ -9,6 +9,7 @@ use App\Enums\UserRole;
 use App\Exceptions\BusinessReadOnlyException;
 use App\Exceptions\SlotUnavailableException;
 use App\Jobs\SendAppointmentMessage;
+use App\Jobs\SendReceiptEmail;
 use App\Models\Appointment;
 use App\Models\Business;
 use App\Models\Customer;
@@ -110,6 +111,7 @@ class BookAppointment
         }
 
         SendAppointmentMessage::dispatch($appointment->id, $byBusiness ? MessageTemplate::BookingConfirmation : MessageTemplate::BookingRequest)->afterCommit();
+        SendReceiptEmail::forAppointment($appointment, $byBusiness ? 'confirmada' : 'solicitada');
 
         if ($source === AppointmentSource::PublicPage) {
             $this->notifyTeam($business, $appointment);

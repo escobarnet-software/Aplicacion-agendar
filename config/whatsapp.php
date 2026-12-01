@@ -16,6 +16,14 @@ return [
 
     'default_language' => env('WHATSAPP_TEMPLATE_LANGUAGE', 'es'),
 
+    // Número de Escobar Net (la plataforma) para mandar códigos de verificación a los clientes.
+    // Plantilla de categoría «Autenticación» aprobada en Meta, con el código como variable.
+    'platform' => [
+        'phone_number_id' => env('WHATSAPP_PLATFORM_PHONE_NUMBER_ID'),
+        'access_token' => env('WHATSAPP_PLATFORM_TOKEN'),
+        'code_template' => env('WHATSAPP_TPL_CODE', 'codigo_verificacion'),
+    ],
+
     // Nombres de las plantillas tal como se aprueban en Meta.
     'templates' => [
         'solicitud_recibida' => env('WHATSAPP_TPL_REQUEST', 'solicitud_recibida'),

@@ -21,7 +21,7 @@ class ClientAccount extends Authenticatable
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'dui' => 'encrypted', 'is_active' => 'boolean'];
+        return ['password' => 'hashed', 'dui' => 'encrypted', 'is_active' => 'boolean', 'email_verified_at' => 'datetime', 'phone_verified_at' => 'datetime'];
     }
 
     protected static function booted(): void
@@ -41,6 +41,30 @@ class ClientAccount extends Authenticatable
     public function appointments()
     {
         return Appointment::withoutGlobalScopes()->whereIn('customer_id', $this->customers()->pluck('id'));
+    }
+
+    /** Marca correo y teléfono como confirmados (cuentas creadas por el administrador o en pruebas). */
+    public function markVerified(): static
+    {
+        $this->forceFill(['email_verified_at' => now(), 'phone_verified_at' => now()])->save();
+
+        return $this;
+    }
+
+    /** Confirmó su correo y su teléfono con los códigos. */
+    public function isVerified(): bool
+    {
+        return $this->email_verified_at !== null && $this->phone_verified_at !== null;
+    }
+
+    public function maskedEmail(): string
+    {
+        if (! $this->email || ! str_contains($this->email, '@')) {
+            return '';
+        }
+        [$user, $domain] = explode('@', $this->email, 2);
+
+        return mb_substr($user, 0, 2).str_repeat('•', max(1, mb_strlen($user) - 2)).'@'.$domain;
     }
 
     public function maskedDui(): string

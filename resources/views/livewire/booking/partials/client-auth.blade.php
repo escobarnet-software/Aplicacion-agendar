@@ -14,7 +14,7 @@
                                 ['name', 'Nombre completo (como en su DUI)', 'text', 'name', null],
                                 ['dui', 'DUI', 'text', 'off', '01234567-8'],
                                 ['phone', 'WhatsApp', 'tel', 'tel-national', '7000-0000'],
-                                ['email', 'Correo (opcional)', 'email', 'email', null],
+                                ['email', 'Correo electrónico', 'email', 'email', 'nombre@correo.com'],
                                 ['password', 'Contraseña', 'password', 'new-password', null],
                                 ['password_confirmation', 'Repita la contraseña', 'password', 'new-password', null],
                             ] as [$f, $label, $type, $auto, $ph])

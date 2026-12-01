@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Models\ClientAccount;
 use App\Rules\SalvadoranPhone;
 use App\Rules\ValidDui;
+use App\Services\ClientVerification;
 use App\Support\Dui;
 use App\Support\Phone;
 use Illuminate\Support\Facades\Auth;
@@ -31,11 +32,12 @@ class RegisterClientAccount
                     $fail('Ya existe una cuenta con ese teléfono. Entre con su teléfono o DUI.');
                 }
             }],
-            'email' => ['nullable', 'email', 'max:255', 'unique:client_accounts,email'],
+            'email' => ['required', 'email', 'max:255', 'unique:client_accounts,email'],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
         ], [
             'name.required' => 'Escriba su nombre completo como aparece en su DUI.',
             'name.min' => 'Escriba su nombre completo como aparece en su DUI.',
+            'email.required' => 'Escriba su correo: ahí le llegan sus comprobantes y un código para activar su cuenta.',
             'email.email' => 'Escriba un correo válido, con @.',
             'email.unique' => 'Ya existe una cuenta con ese correo. Inicie sesión.',
             'password.required' => 'Cree una contraseña.',
@@ -46,7 +48,7 @@ class RegisterClientAccount
 
         $account = ClientAccount::create([
             'name' => trim($data['name']),
-            'email' => filled($data['email'] ?? null) ? strtolower(trim($data['email'])) : null,
+            'email' => strtolower(trim($data['email'])),
             'phone' => Phone::normalize($data['phone']),
             'dui' => $data['dui_normalized'],
             'password' => $data['password'],
@@ -54,6 +56,12 @@ class RegisterClientAccount
 
         Auth::guard('client')->login($account, true);
         session()->regenerate();
+
+        // Un código al correo y otro al WhatsApp; la cuenta se usa cuando confirma los dos.
+        $codes = app(ClientVerification::class)->send($account);
+        if (is_array($codes) && ClientVerification::showCodesOnScreen()) {
+            session(['demo_codes' => $codes]);
+        }
 
         return $account;
     }

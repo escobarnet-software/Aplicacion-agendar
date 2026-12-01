@@ -3,6 +3,7 @@
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\WhatsAppWebhookController;
+use App\Http\Middleware\EnsureClientIsVerified;
 use App\Livewire\Booking\BookingPage;
 use App\Livewire\Booking\ManageAppointment;
 use App\Livewire\Booking\ManageOrder;
@@ -12,6 +13,7 @@ use App\Livewire\Client\BusinessDirectory;
 use App\Livewire\Client\ClientAuth;
 use App\Livewire\Client\ClientHome;
 use App\Livewire\Client\ClientProfile;
+use App\Livewire\Client\ClientVerify;
 use App\Livewire\Client\MyAppointments;
 use App\Models\Plan;
 use Illuminate\Support\Facades\Route;
@@ -47,7 +49,9 @@ Route::prefix('mi')->group(function () {
 
     Route::get('/manifest.webmanifest', [PwaController::class, 'clientApp'])->name('pwa.manifest.client');
 
-    Route::middleware('auth:client')->group(function () {
+    Route::middleware('auth:client')->get('/verificar', ClientVerify::class)->name('client.verify');
+
+    Route::middleware(['auth:client', EnsureClientIsVerified::class])->group(function () {
         Route::get('/', ClientHome::class)->name('client.home');
         Route::get('/buscar', BusinessDirectory::class)->name('client.search');
         Route::get('/citas', MyAppointments::class)->name('client.appointments');

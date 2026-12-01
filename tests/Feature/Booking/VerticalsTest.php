@@ -32,6 +32,7 @@ beforeEach(function () {
 function loginClient(array $attrs = []): ClientAccount
 {
     $c = ClientAccount::create(array_merge(['name' => 'Ana Rivas', 'phone' => '+50370001234', 'dui' => '01234567-8', 'password' => 'password123'], $attrs));
+    $c->markVerified();
     Auth::guard('client')->login($c);
 
     return $c;

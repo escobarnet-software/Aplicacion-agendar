@@ -152,6 +152,7 @@ class DemoSeeder extends Seeder
         $account = ClientAccount::firstOrCreate(['email' => 'cliente@correo.test'], [
             'name' => 'Andrea Michelle Campos', 'phone' => '+50371234567', 'dui' => '01234567-8', 'password' => 'password',
         ]);
+        $account->isVerified() || $account->markVerified();
 
         $clinic = Business::where('slug', 'sonrisa-plena')->first();
 

@@ -121,7 +121,9 @@
                     <p class="mt-1 text-sm text-slate-700 first-letter:uppercase">Recoge {{ \Carbon\CarbonImmutable::parse($date, $tz)->locale('es')->translatedFormat('l j \d\e F') }}, {{ $fmtTime($time) }}</p>
                 </div>
                 @error('form')<p class="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-900" role="alert">{{ $message }}</p>@enderror
-                @if ($this->client)
+                @if ($this->client && ! $this->client->isVerified())
+                    <div class="mt-5">@include('livewire.booking.partials.verify-codes')</div>
+                @elseif ($this->client)
                     <div class="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-white p-4 ring-1 ring-black/5">
                         <div class="min-w-0"><p class="truncate font-medium">{{ $this->client->name }}</p><p class="text-sm text-slate-600">{{ Phone::display($this->client->phone) }}</p></div>
                         <button type="button" wire:click="logoutClient" class="press h-11 shrink-0 rounded-lg px-3 text-sm text-slate-600 hover:text-ink">No soy yo</button>

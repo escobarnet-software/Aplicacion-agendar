@@ -60,7 +60,7 @@ class ClientAuth extends Component
     public function register(RegisterClientAccount $register): void
     {
         $register->handle($this->only(['name', 'dui', 'phone', 'email', 'password', 'password_confirmation']));
-        $this->redirectIntended(route('client.home'));
+        $this->redirectRoute('client.verify');
     }
 
     public function render()

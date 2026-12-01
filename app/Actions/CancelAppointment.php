@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\AppointmentStatus;
+use App\Jobs\SendReceiptEmail;
 use App\Models\Appointment;
 
 class CancelAppointment
@@ -20,6 +21,8 @@ class CancelAppointment
             'cancelled_via' => $via,
             'cancel_reason' => $reason,
         ])->save();
+
+        SendReceiptEmail::forAppointment($appointment, 'cancelada');
 
         return $appointment;
     }

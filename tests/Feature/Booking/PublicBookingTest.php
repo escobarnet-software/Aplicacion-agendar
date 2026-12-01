@@ -8,11 +8,13 @@ use App\Enums\MessageTemplate;
 use App\Jobs\SendAppointmentMessage;
 use App\Livewire\Booking\BookingPage;
 use App\Livewire\Booking\ManageAppointment;
+use App\Mail\VerificationCodeMail;
 use App\Models\Appointment;
 use App\Models\ClientAccount;
 use App\Models\Customer;
 use App\Support\Phone;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
@@ -27,7 +29,7 @@ function clientAccount(array $attrs = []): ClientAccount
 {
     return ClientAccount::create(array_merge([
         'name' => 'Ana Gabriela Rivas', 'email' => uniqid().'@correo.test', 'phone' => '+50370001234', 'dui' => '01234567-8', 'password' => 'password123',
-    ], $attrs));
+    ], $attrs))->markVerified();
 }
 
 function bookThrough($test, array $data = [])
@@ -78,8 +80,11 @@ it('sin cuenta con DUI no se puede reservar', function () {
     expect(Appointment::withoutGlobalScopes()->count())->toBe(0);
 });
 
-it('el cliente crea su cuenta con DUI dentro del flujo y reserva', function () {
-    Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
+it('el cliente crea su cuenta con DUI dentro del flujo, confirma sus dos códigos y reserva', function () {
+    config(['saas.show_codes' => true]);
+    Mail::fake();
+
+    $page = Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
         ->call('selectService', $this->service->id)
         ->call('selectDate', '2026-12-08')
         ->call('selectSlot', '09:00')
@@ -87,7 +92,16 @@ it('el cliente crea su cuenta con DUI dentro del flujo y reserva', function () {
         ->set('email', 'carlos@correo.test')->set('password', 'clave1234')->set('password_confirmation', 'clave1234')
         ->call('registerClient')
         ->assertHasNoErrors()
-        ->tap(fn () => $this->travel(5)->seconds())
+        ->assertSee('Confirme que es usted');
+
+    Mail::assertSent(VerificationCodeMail::class, fn ($m) => $m->hasTo('carlos@correo.test') && $m->code === session('demo_codes.correo'));
+
+    // Sin códigos no puede reservar.
+    $this->travel(5)->seconds();
+    $page->call('book')->assertHasErrors('form');
+
+    $page->set('emailCode', session('demo_codes.correo'))->set('phoneCode', session('demo_codes.telefono'))
+        ->call('verifyCodes')->assertHasNoErrors()
         ->call('book')
         ->assertSet('step', 'done');
 
