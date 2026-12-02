@@ -12,7 +12,13 @@ esac
 [ -n "$RENDER_EXTERNAL_URL" ] && export APP_URL="$RENDER_EXTERNAL_URL"
 
 php artisan migrate --force
-php artisan db:seed --force
+
+# Datos de demostración: solo cuando cambian los seeders (antes se cargaban en cada arranque y lo hacían lento).
+SEED_HASH="$(cat database/seeders/*.php | md5sum | cut -d' ' -f1)"
+if [ "$(php artisan demo:seed-hash)" != "$SEED_HASH" ]; then
+  php artisan db:seed --force && php artisan demo:seed-hash "$SEED_HASH"
+fi
+
 php artisan storage:link 2>/dev/null || true
 php artisan filament:assets >/dev/null
 php artisan optimize

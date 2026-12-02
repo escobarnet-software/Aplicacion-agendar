@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Puntual</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f6f7f9; color: #0b0c0e; font-family: system-ui, -apple-system, sans-serif; text-align: center; }
+  main { max-width: 320px; }
+  .logo { width: 56px; height: 56px; border-radius: 16px; background: #1d4ed8; margin: 0 auto 20px; display: grid; place-items: center; color: #fff; font-size: 26px; font-weight: 600; }
+  h1 { font-size: 20px; margin: 0 0 6px; font-weight: 600; }
+  p { margin: 0; color: #475569; font-size: 15px; line-height: 1.5; }
+  .bar { height: 4px; border-radius: 4px; background: #e2e8f0; overflow: hidden; margin: 24px auto 0; width: 160px; }
+  .bar span { display: block; height: 100%; width: 40%; background: #1d4ed8; border-radius: 4px; animation: slide 1.2s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  @media (prefers-reduced-motion: reduce) { .bar span { animation: none; width: 100%; } }
+  button { display: none; margin-top: 20px; height: 48px; padding: 0 24px; border: 0; border-radius: 12px; background: #1d4ed8; color: #fff; font-size: 16px; font-weight: 500; }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo" aria-hidden="true">P</div>
+  <h1 id="t">Conectando…</h1>
+  <p id="m">Un momento, estamos abriendo su cuenta.</p>
+  <div class="bar" id="bar" aria-hidden="true"><span></span></div>
+  <button id="retry" type="button">Intentar de nuevo</button>
+</main>
+<script>
+  // Revisa que el servidor responda (puede tardar unos segundos si estaba dormido) y entra a la app.
+  const BASE = '__APP_URL__';
+  const start = Date.now();
+  const t = document.getElementById('t'), m = document.getElementById('m');
+  const bar = document.getElementById('bar'), retry = document.getElementById('retry');
+
+  async function check() {
+    if (!navigator.onLine) return fail('Sin internet', 'Revise su conexión y vuelva a intentar.');
+    try {
+      const res = await fetch(BASE + '/up?t=' + Date.now(), { cache: 'no-store' });
+      if (res.ok) return location.replace(BASE + '/mi');
+    } catch (e) {}
+    const waited = (Date.now() - start) / 1000;
+    if (waited > 8) m.textContent = 'El servidor se está despertando. Esto tarda menos de un minuto.';
+    if (waited > 90) return fail('No pudimos conectar', 'Intente de nuevo en un momento.');
+    setTimeout(check, 2500);
+  }
+  function fail(title, msg) {
+    t.textContent = title; m.textContent = msg; bar.style.display = 'none'; retry.style.display = 'inline-block';
+  }
+  retry.addEventListener('click', () => location.reload());
+  check();
+</script>
+</body>
+</html>
