@@ -29,8 +29,8 @@ class BookingGuard
         $mine = fn () => Appointment::withoutGlobalScopes()
             ->whereHas('customer', fn ($q) => $q->withoutGlobalScopes()->where('client_account_id', $client->id));
 
-        if (! $client->is_active) {
-            return 'Su cuenta está suspendida. Escriba a soporte si cree que es un error.';
+        if ($client->isRestricted()) {
+            return $client->restrictionMessage();
         }
 
         // 1. El negocio lo bloqueó (a mano o por inasistencias).

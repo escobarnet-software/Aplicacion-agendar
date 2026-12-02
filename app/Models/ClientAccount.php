@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notifiable;
 /** Cuenta del cliente final (guard "client"). */
 class ClientAccount extends Authenticatable
 {
-    use Notifiable, StoresDatesInUtc;
+    use Concerns\HasRestrictions, Notifiable, StoresDatesInUtc;
 
     protected $attributes = ['is_active' => true];
 

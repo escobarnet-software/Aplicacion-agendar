@@ -10,6 +10,8 @@ class ManageUsers extends ManageRecords
 {
     protected static string $resource = UserResource::class;
 
+    protected static ?string $title = 'Usuarios de negocios';
+
     protected function getHeaderActions(): array
     {
         return [CreateAction::make()->label('Nuevo usuario')->mutateDataUsing(fn (array $d) => $d + ['email_verified_at' => now()])];

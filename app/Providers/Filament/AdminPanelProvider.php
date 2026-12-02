@@ -6,8 +6,8 @@ use App\Filament\Admin\Pages\Dashboard;
 use App\Filament\Admin\Widgets\AtRiskBusinesses;
 use App\Filament\Admin\Widgets\PlatformStats;
 use App\Filament\Shared\Pages\UnifiedLogin;
+use App\Http\Middleware\PanelAuthenticate;
 use App\Support\LocalAvatarProvider;
-use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -15,11 +15,13 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -30,6 +32,9 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login(UnifiedLogin::class)
+            ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, fn () => session('restricted')
+                ? new HtmlString('<p role="alert" style="margin-bottom:1rem;padding:.75rem 1rem;border-radius:.75rem;background:#fef2f2;color:#991b1b;font-size:.875rem">'.e(session('restricted')).'</p>')
+                : '')
             ->brandName(config('saas.name').' · Admin')
             ->brandLogo(fn () => view('filament.brand', ['suffix' => 'Admin']))
             ->brandLogoHeight('2rem')
@@ -47,6 +52,7 @@ class AdminPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->navigationGroups([
                 NavigationGroup::make('Clientes'),
+                NavigationGroup::make('Usuarios'),
                 NavigationGroup::make('Operación'),
                 NavigationGroup::make('Facturación'),
                 NavigationGroup::make('Sistema'),
@@ -70,7 +76,7 @@ class AdminPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             ->authMiddleware([
-                Authenticate::class,
+                PanelAuthenticate::class,
             ]);
     }
 }

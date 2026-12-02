@@ -43,8 +43,8 @@ class LoginClientAccount
             return 'El teléfono/DUI o la contraseña no coinciden.';
         }
 
-        if (! $account->is_active) {
-            return 'Su cuenta está suspendida. Escriba al negocio o a soporte.';
+        if ($account->isRestricted()) {
+            return $account->restrictionMessage();
         }
 
         foreach ($keys as $key) {

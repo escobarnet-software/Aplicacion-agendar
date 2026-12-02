@@ -3,13 +3,14 @@
 namespace App\Filament\Admin\Resources\Users;
 
 use App\Enums\UserRole;
+use App\Filament\Admin\Support\RestrictionActions;
 use App\Models\User;
 use BackedEnum;
-use Filament\Actions\DeleteAction;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -27,15 +28,29 @@ class UserResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Clientes';
+    protected static string|UnitEnum|null $navigationGroup = 'Usuarios';
 
     protected static ?string $modelLabel = 'usuario';
 
     protected static ?string $pluralModelLabel = 'usuarios de negocios';
 
+    protected static ?string $navigationLabel = 'Usuarios de negocios';
+
     protected static ?string $slug = 'usuarios';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 1;
+
+    public static function getNavigationBadge(): ?string
+    {
+        $n = User::restricted()->count();
+
+        return $n ? (string) $n : null;
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Usuarios restringidos o baneados';
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -50,7 +65,6 @@ class UserResource extends Resource
                 ->required(fn (string $operation) => $operation === 'create')
                 ->dehydrated(fn ($state) => filled($state))->dehydrateStateUsing(fn ($state) => Hash::make($state))
                 ->helperText(fn (string $operation) => $operation === 'edit' ? 'Déjela vacía para no cambiarla.' : null),
-            Toggle::make('is_active')->label('Puede entrar')->default(true),
         ])->columns(2);
     }
 
@@ -64,19 +78,21 @@ class UserResource extends Resource
                 TextColumn::make('email')->label('Correo')->searchable()->copyable(),
                 TextColumn::make('business.name')->label('Negocio')->placeholder('Escobar Net')->searchable(),
                 TextColumn::make('role')->label('Rol')->badge(),
-                IconColumn::make('is_active')->label('Activo')->boolean(),
+                RestrictionActions::statusColumn(),
                 IconColumn::make('email_verified_at')->label('Verificado')->boolean()->state(fn (User $r) => $r->email_verified_at !== null),
                 TextColumn::make('created_at')->label('Alta')->date('d/m/Y')->sortable(),
             ])
             ->filters([
                 SelectFilter::make('role')->label('Rol')->options(UserRole::class),
                 SelectFilter::make('business_id')->label('Negocio')->relationship('business', 'name')->searchable(),
+                RestrictionActions::statusFilter(),
             ])
             ->recordActions([
                 Impersonate::make()->label('Entrar como')->redirectTo(fn (User $r) => url('/app/'.$r->business?->slug)),
                 EditAction::make(),
-                DeleteAction::make()->hidden(fn (User $r) => $r->id === auth()->id()),
-            ]);
+                ActionGroup::make(RestrictionActions::row())->label('Acceso')->icon('heroicon-o-shield-exclamation'),
+            ])
+            ->toolbarActions([BulkActionGroup::make(RestrictionActions::bulk())]);
     }
 
     public static function getPages(): array

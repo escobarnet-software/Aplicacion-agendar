@@ -5,6 +5,10 @@
         <h1 class="text-2xl font-semibold tracking-tight">{{ $mode === 'register' ? 'Crear mi cuenta' : 'Bienvenido' }}</h1>
         <p class="mt-1 text-[15px] text-slate-600">{{ $mode === 'register' ? 'Con su DUI, una sola vez. Le sirve en todos los negocios.' : 'Entre con su teléfono o su DUI para reservar y ver sus citas.' }}</p>
 
+        @if (session('restricted'))
+            <p class="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-900" role="alert">{{ session('restricted') }}</p>
+        @endif
+
         @if ($mode === 'register')
             <form wire:submit="register" class="mt-6 grid gap-4" novalidate>
                 @foreach ([

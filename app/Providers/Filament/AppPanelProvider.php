@@ -12,10 +12,10 @@ use App\Filament\App\Widgets\RevenueByServiceChart;
 use App\Filament\App\Widgets\TodayAppointments;
 use App\Filament\Shared\Pages\UnifiedLogin;
 use App\Http\Middleware\EnsureBusinessOnboarded;
+use App\Http\Middleware\PanelAuthenticate;
 use App\Http\Middleware\SetCurrentBusiness;
 use App\Models\Business;
 use App\Support\LocalAvatarProvider;
-use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -29,6 +29,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AppPanelProvider extends PanelProvider
@@ -79,6 +80,9 @@ class AppPanelProvider extends PanelProvider
                 TodayAppointments::class,
             ])
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('pwa.head', ['context' => 'panel']))
+            ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, fn () => session('restricted')
+                ? new HtmlString('<p role="alert" style="margin-bottom:1rem;padding:.75rem 1rem;border-radius:.75rem;background:#fef2f2;color:#991b1b;font-size:.875rem">'.e(session('restricted')).'</p>')
+                : '')
             ->renderHook(PanelsRenderHook::BODY_START, fn () => view('filament.app.subscription-banner'))
             ->middleware([
                 EncryptCookies::class,
@@ -96,7 +100,7 @@ class AppPanelProvider extends PanelProvider
                 EnsureBusinessOnboarded::class,
             ], isPersistent: true)
             ->authMiddleware([
-                Authenticate::class,
+                PanelAuthenticate::class,
             ]);
     }
 }

@@ -18,7 +18,7 @@ use Illuminate\Support\Collection;
 
 class User extends Authenticatable implements FilamentUser, HasTenants, MustVerifyEmail
 {
-    use HasFactory, Notifiable, StoresDatesInUtc;
+    use Concerns\HasRestrictions, HasFactory, Notifiable, StoresDatesInUtc;
 
     protected $attributes = ['is_active' => true, 'role' => 'owner'];
 
@@ -81,7 +81,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
 
     public function canAccessPanel(Panel $panel): bool
     {
-        if (! $this->is_active) {
+        if ($this->isRestricted()) {
             return false;
         }
 

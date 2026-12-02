@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\ClientAccounts;
 
+use App\Filament\Admin\Support\RestrictionActions;
 use App\Models\ClientAccount;
 use App\Rules\SalvadoranPhone;
 use App\Rules\ValidDui;
@@ -9,14 +10,16 @@ use App\Support\Dui;
 use App\Support\Phone;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Hash;
 use UnitEnum;
@@ -28,15 +31,29 @@ class ClientAccountResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Clientes';
+    protected static string|UnitEnum|null $navigationGroup = 'Usuarios';
 
     protected static ?string $modelLabel = 'cuenta de cliente';
 
-    protected static ?string $pluralModelLabel = 'cuentas de clientes (DUI)';
+    protected static ?string $pluralModelLabel = 'clientes de la app';
+
+    protected static ?string $navigationLabel = 'Clientes de la app';
 
     protected static ?string $slug = 'cuentas-clientes';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 2;
+
+    public static function getNavigationBadge(): ?string
+    {
+        $n = ClientAccount::restricted()->count();
+
+        return $n ? (string) $n : null;
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Clientes restringidos o baneados';
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -48,7 +65,6 @@ class ClientAccountResource extends Resource
             TextInput::make('dui')->label('DUI')->mask('99999999-9')->placeholder('01234567-8')->required()->rule(new ValidDui)->dehydrateStateUsing(fn ($state) => Dui::normalize($state)),
             TextInput::make('password')->label('Nueva contraseña')->password()->revealable()
                 ->dehydrated(fn ($state) => filled($state))->dehydrateStateUsing(fn ($state) => Hash::make($state)),
-            Toggle::make('is_active')->label('Puede reservar')->helperText('Desactive la cuenta si alguien reserva sin presentarse una y otra vez.'),
         ])->columns(2);
     }
 
@@ -64,7 +80,7 @@ class ClientAccountResource extends Resource
                     ->state(fn (ClientAccount $r) => $r->isVerified()),
                 TextColumn::make('email')->label('Correo')->searchable(),
                 TextColumn::make('customers_count')->label('Negocios')->counts('customers'),
-                IconColumn::make('is_active')->label('Activa')->boolean(),
+                RestrictionActions::statusColumn(),
                 TextColumn::make('created_at')->label('Alta')->date('d/m/Y')->sortable(),
             ])
             ->recordActions([
@@ -74,7 +90,14 @@ class ClientAccountResource extends Resource
                     ->requiresConfirmation()
                     ->modalDescription('Úselo solo si confirmó por otro medio que el correo y el teléfono son de esta persona.')
                     ->action(fn (ClientAccount $r) => $r->markVerified()),
-            ]);
+                ActionGroup::make(RestrictionActions::row())->label('Acceso')->icon('heroicon-o-shield-exclamation'),
+            ])
+            ->filters([
+                RestrictionActions::statusFilter(),
+                TernaryFilter::make('verified')->label('Verificada')
+                    ->queries(true: fn ($q) => $q->whereNotNull('email_verified_at')->whereNotNull('phone_verified_at'), false: fn ($q) => $q->where(fn ($w) => $w->whereNull('email_verified_at')->orWhereNull('phone_verified_at'))),
+            ])
+            ->toolbarActions([BulkActionGroup::make(RestrictionActions::bulk())]);
     }
 
     public static function getPages(): array
