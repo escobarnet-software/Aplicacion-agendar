@@ -2,6 +2,7 @@
 
 use App\Actions\BookAppointment;
 use App\Actions\BookStay;
+use App\Actions\CancelAppointment;
 use App\Actions\PlaceOrder;
 use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
@@ -78,7 +79,8 @@ it('si la mesa adecuada está ocupada usa la siguiente que alcance; si ninguna a
     $slots = app(AvailabilityService::class)->slotsForDay($r, $svc, null, '2026-12-08', true, 4);
     expect(collect($slots)->firstWhere('time', '19:00')['staff_id'])->toBe($t8->id);
 
-    expect(app(AvailabilityService::class)->slotsForDay($r, $svc, null, '2026-12-08', true, 12))->toBe([]);
+    // 4 + 8 = 12 sillas en total: 13 personas no caben ni juntando mesas.
+    expect(app(AvailabilityService::class)->slotsForDay($r, $svc, null, '2026-12-08', true, 13))->toBe([]);
 });
 
 // ---- Espacios: canchas ----
@@ -247,4 +249,46 @@ it('un restaurante con pedidos activados ofrece pedir para llevar', function () 
 
     $r->update(['settings' => ['orders_enabled' => false]]);
     $this->get('/r/la-terraza/pedido')->assertNotFound();
+});
+
+// ---- Grupos grandes: mesas juntas ----
+
+it('un grupo que no cabe en una mesa junta varias (11 personas: mesa de 10 + mesa de 2)', function () {
+    $r = business(['slug' => 'la-terraza', 'type' => BusinessType::Restaurant, 'settings' => ['min_notice_minutes' => 0, 'max_party_size' => 20]]);
+    $tables = collect([2, 2, 4, 6, 10])->map(fn ($c, $i) => staffMember($r, [['12:00', '22:00']], [0, 1, 2, 3, 4, 5, 6], ['name' => 'Mesa '.($i + 1), 'capacity' => $c]));
+    $svc = service($r, 90, 0, $tables->all(), ['name' => 'Reserva de mesa']);
+    loginClient();
+
+    Livewire::test(BookingPage::class, ['slug' => 'la-terraza'])
+        ->call('selectParty', 11)
+        ->assertSet('step', 'time')
+        ->call('selectDate', '2026-12-08')
+        ->call('selectSlot', '19:00')
+        ->tap(fn () => $this->travel(5)->seconds())
+        ->call('book')
+        ->assertSet('step', 'done');
+
+    $a = Appointment::withoutGlobalScopes()->with('extraTables')->sole();
+    expect($a->staff->capacity + $a->extraTables->sum('capacity'))->toBe(12)
+        ->and($a->tablesLabel())->toBe('Mesa 5 + Mesa 1');
+
+    // Las mesas juntadas quedan ocupadas: quedan 2 + 4 + 6 = 12 sillas, no alcanza para 13.
+    $slots = app(AvailabilityService::class)->slotsForDay($r, $svc, null, '2026-12-08', true, 13);
+    expect(collect($slots)->firstWhere('time', '19:00'))->toBeNull();
+
+    // Al cancelar, las mesas se liberan.
+    app(CancelAppointment::class)->handle($a);
+    $slots = app(AvailabilityService::class)->slotsForDay($r, $svc, null, '2026-12-08', true, 20);
+    expect(collect($slots)->firstWhere('time', '19:00')['join'])->toHaveCount(2);
+});
+
+it('20 personas en La Terraza demo: se juntan mesas y hay horarios', function () {
+    $r = business(['slug' => 'demo-terraza', 'type' => BusinessType::Restaurant, 'settings' => ['min_notice_minutes' => 0, 'max_party_size' => 20]]);
+    $caps = [2, 2, 2, 2, 4, 4, 4, 4, 4, 4, 6, 6, 10];
+    $tables = collect($caps)->map(fn ($c, $i) => staffMember($r, [['12:00', '22:00']], [0, 2, 3, 4, 5, 6], ['name' => 'Mesa '.($i + 1), 'capacity' => $c]));
+    $svc = service($r, 90, 15, $tables->all());
+
+    foreach ([2, 10, 11, 12, 16, 20] as $n) {
+        expect(app(AvailabilityService::class)->availableDays($r, $svc, null, sv('2026-12-08 08:00'), 5, $n))->not->toBeEmpty();
+    }
 });

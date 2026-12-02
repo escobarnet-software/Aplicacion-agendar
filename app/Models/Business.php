@@ -33,6 +33,7 @@ class Business extends Model implements HasAvatar, HasName
         'no_show_limit' => 3,
         // Mesas
         'max_party_size' => 10,
+        'join_tables' => true,
         // Hospedaje
         'checkin_time' => '15:00',
         'checkout_time' => '12:00',

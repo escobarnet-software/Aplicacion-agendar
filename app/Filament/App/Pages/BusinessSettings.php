@@ -148,6 +148,9 @@ class BusinessSettings extends Page
                                 ->options(collect([4, 6, 8, 10, 12, 15, 20, 30])->mapWithKeys(fn ($n) => [$n => "{$n} personas"])->all())
                                 ->visible(fn () => Filament::getTenant()->mode() === BookingMode::Tables)
                                 ->required()->native(false),
+                            Toggle::make('settings.join_tables')->label('Juntar mesas para grupos grandes')
+                                ->helperText('Si un grupo no cabe en una mesa, se apartan varias libres a la misma hora (hasta 4).')
+                                ->visible(fn () => Filament::getTenant()->mode() === BookingMode::Tables),
                             Textarea::make('settings.booking_message')->label('Mensaje en su página de reservas (opcional)')
                                 ->placeholder('Le pedimos llegar 10 minutos antes de su cita.')
                                 ->rows(2)->maxLength(300)->columnSpanFull(),
@@ -231,7 +234,7 @@ class BusinessSettings extends Page
                 $settings[$int] = (int) $settings[$int];
             }
         }
-        foreach (['orders_enabled', 'deposit_required'] as $bool) {
+        foreach (['orders_enabled', 'deposit_required', 'join_tables'] as $bool) {
             if (array_key_exists($bool, $settings)) {
                 $settings[$bool] = (bool) $settings[$bool];
             }

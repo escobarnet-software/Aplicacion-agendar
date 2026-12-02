@@ -104,7 +104,8 @@ class AppointmentResource extends Resource
                     ->suffix(fn (Appointment $r) => ' · '.$r->nights().' '.($r->nights() === 1 ? 'noche' : 'noches'))
                     ->visible(fn () => static::mode() === BookingMode::Stays),
                 TextEntry::make('service.name')->label(fn () => static::mode()->offeringLabel()),
-                TextEntry::make('staff.name')->label(fn () => static::mode()->resourceLabel()),
+                TextEntry::make('staff.name')->label(fn (Appointment $r) => $r->extraTables->isNotEmpty() ? 'Mesas juntas' : static::mode()->resourceLabel())
+                    ->state(fn (Appointment $r) => $r->tablesLabel()),
                 TextEntry::make('party_size')->label('Personas')->visible(fn (Appointment $r) => $r->party_size !== null),
                 TextEntry::make('details.occasion')->label('Ocasión')->placeholder('—')->visible(fn (Appointment $r) => filled($r->details['occasion'] ?? null)),
                 TextEntry::make('deposit_status')->label('Anticipo')->badge()

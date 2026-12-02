@@ -19,6 +19,10 @@ class RescheduleAppointment
 
     public function handle(Appointment $appointment, CarbonInterface $start, ?Staff $staff = null, bool $enforceBookingRules = false): Appointment
     {
+        if ($appointment->extraTables()->exists()) {
+            throw new SlotUnavailableException('Esta reserva usa varias mesas juntas. Para cambiarla de hora, cancélela y créela de nuevo.');
+        }
+
         $business = $appointment->business;
 
         if (! $business->isWritable()) {

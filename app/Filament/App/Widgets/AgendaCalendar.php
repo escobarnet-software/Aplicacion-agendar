@@ -104,7 +104,7 @@ class AgendaCalendar extends CalendarWidget
         $staffIds = $this->visibleStaff()->pluck('id');
 
         return Appointment::query()
-            ->with(['customer', 'service', 'staff'])
+            ->with(['customer', 'service', 'staff', 'extraTables'])
             ->whereIn('staff_id', $staffIds)
             ->where('status', '!=', AppointmentStatus::Cancelled)
             ->where('starts_at', '<', $info->end)
@@ -129,7 +129,7 @@ class AgendaCalendar extends CalendarWidget
             ->title($icon.$a->customer->name.' · '.$a->service->name)
             ->start($a->starts_at)
             ->end($a->ends_at)
-            ->resourceId($a->staff_id)
+            ->resourceIds(array_merge([$a->staff_id], $a->extraTables->pluck('id')->all()))
             ->backgroundColor($muted ? '#94A3B8' : $a->staff->color)
             ->textColor('#ffffff')
             ->editable($a->status->isActive() && $a->starts_at->isFuture())

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
@@ -67,6 +68,18 @@ class Appointment extends Model
     public function depositPending(): bool
     {
         return (float) $this->deposit_amount > 0 && $this->deposit_status !== 'pagado';
+    }
+
+    /** Restaurantes: mesas extra juntadas para un grupo grande (además de staff_id). */
+    public function extraTables(): BelongsToMany
+    {
+        return $this->belongsToMany(Staff::class, 'appointment_tables')->withoutGlobalScopes();
+    }
+
+    /** «Mesa 5 + Mesa 6» */
+    public function tablesLabel(): string
+    {
+        return collect([$this->staff?->name])->merge($this->extraTables->pluck('name'))->filter()->implode(' + ');
     }
 
     public function customer(): BelongsTo

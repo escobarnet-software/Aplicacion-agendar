@@ -54,7 +54,7 @@
                     <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Personas</dt><dd class="text-right font-medium">{{ $a->party_size }}</dd></div>
                 @endif
                 <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">{{ $mode->offeringLabel() }}</dt><dd class="text-right font-medium">{{ $a->service->name }}</dd></div>
-                <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">{{ $isTables ? 'Mesa' : ($isSpaces ? 'Espacio' : 'Con') }}</dt><dd class="text-right font-medium">{{ $a->staff->name }}</dd></div>
+                <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">{{ $isTables ? 'Mesa' : ($isSpaces ? 'Espacio' : 'Con') }}</dt><dd class="text-right font-medium">{{ $a->tablesLabel() }}</dd></div>
                 <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Cuándo</dt><dd class="text-right font-medium first-letter:uppercase">{{ $a->localStart()->translatedFormat('l j \d\e F') }}, {{ $fmtTime($a->localStart()->format('H:i')) }}</dd></div>
                 @if ($business->address)
                     <div class="flex justify-between gap-4 py-3"><dt class="text-slate-600">Dónde</dt><dd class="text-right font-medium">{{ $business->address }}</dd></div>

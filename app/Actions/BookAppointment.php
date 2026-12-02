@@ -54,16 +54,22 @@ class BookAppointment
         // El cliente solo envía una solicitud (pendiente); lo que crea el negocio ya nace confirmado.
         $byBusiness = $source !== AppointmentSource::PublicPage;
 
-        if ($staff === null) {
-            $staff = $this->pickStaff($business, $service, $start, $enforceRules, $partySize);
+        // Mesas extra que se juntan cuando el grupo no cabe en una sola.
+        $join = [];
+
+        if ($partySize !== null && $staff !== null && $staff->capacity !== null && $staff->capacity < $partySize) {
+            if (! $this->availability->canJoinTables($business)) {
+                throw new SlotUnavailableException("En {$staff->name} caben {$staff->capacity} personas. Elija otra opción.");
+            }
+            $staff = null; // se busca la mejor combinación a esa hora
         }
 
-        if ($partySize !== null && $staff->capacity !== null && $staff->capacity < $partySize) {
-            throw new SlotUnavailableException("En {$staff->name} caben {$staff->capacity} personas. Elija otra opción.");
+        if ($staff === null) {
+            [$staff, $join] = $this->pickStaffAndTables($business, $service, $start, $enforceRules, $partySize);
         }
 
         try {
-            $appointment = DB::transaction(function () use ($business, $service, $staff, $start, $customerData, $source, $notes, $createdBy, $customer, $enforceRules, $byBusiness, $outsideHours, $partySize, $details) {
+            $appointment = DB::transaction(function () use ($business, $service, $staff, $start, $customerData, $source, $notes, $createdBy, $customer, $enforceRules, $byBusiness, $outsideHours, $partySize, $details, $join) {
                 // Bloqueo de la fila del profesional: serializa reservas concurrentes.
                 Staff::withoutGlobalScopes()->whereKey($staff->id)->lockForUpdate()->first();
 
@@ -76,11 +82,18 @@ class BookAppointment
                     throw SlotUnavailableException::taken();
                 }
 
+                foreach ($join as $tableId) {
+                    $table = Staff::withoutGlobalScopes()->whereKey($tableId)->lockForUpdate()->first();
+                    if (! $table || ! $this->availability->isAvailable($table, $service, $start, null, $enforceRules)) {
+                        throw SlotUnavailableException::taken();
+                    }
+                }
+
                 $customer ??= $this->resolveCustomer($business, $customerData);
                 $duration = $service->durationFor($staff);
                 $end = $start->copy()->addMinutes($duration);
 
-                return Appointment::withoutGlobalScopes()->create([
+                $appointment = Appointment::withoutGlobalScopes()->create([
                     'business_id' => $business->id,
                     'customer_id' => $customer->id,
                     'staff_id' => $staff->id,
@@ -100,6 +113,12 @@ class BookAppointment
                     'deposit_amount' => ($deposit = $byBusiness ? 0.0 : $business->depositFor((float) $service->priceFor($staff), $service->deposit_amount !== null ? (float) $service->deposit_amount : null)) > 0 ? $deposit : null,
                     'deposit_status' => $deposit > 0 ? 'pendiente' : null,
                 ]);
+
+                if ($join !== []) {
+                    $appointment->extraTables()->attach($join);
+                }
+
+                return $appointment;
             });
         } catch (QueryException $e) {
             // 23P01 = violación del exclusion constraint (traslape).
@@ -136,21 +155,22 @@ class BookAppointment
         }
     }
 
-    protected function pickStaff(Business $business, Service $service, CarbonInterface $start, bool $enforceRules, ?int $partySize = null): Staff
+    /** @return array{0: Staff, 1: array<int, int>} mesa/profesional principal y mesas extra juntadas */
+    protected function pickStaffAndTables(Business $business, Service $service, CarbonInterface $start, bool $enforceRules, ?int $partySize = null): array
     {
         $local = $start->copy()->setTimezone($business->timezone);
         $slots = $this->availability->slotsForDay($business, $service, null, $local, $enforceRules, $partySize);
 
         foreach ($slots as $slot) {
             if ($slot['start']->equalTo($start)) {
-                return Staff::withoutGlobalScopes()->findOrFail($slot['staff_id']);
+                return [Staff::withoutGlobalScopes()->findOrFail($slot['staff_id']), $slot['join'] ?? []];
             }
         }
 
         // Hora fuera de la cuadrícula (desde el panel): primer profesional libre.
         foreach ($this->availability->candidateStaff($service, null, $partySize) as $candidate) {
             if ($this->availability->isAvailable($candidate, $service, $start, null, $enforceRules)) {
-                return $candidate;
+                return [$candidate, []];
             }
         }
 

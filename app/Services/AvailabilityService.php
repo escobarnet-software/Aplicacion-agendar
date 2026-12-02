@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\BookingMode;
 use App\Models\Appointment;
 use App\Models\Business;
 use App\Models\Service;
@@ -103,6 +104,33 @@ class AvailabilityService
             }
         }
 
+        // Restaurantes: si el grupo no cabe en ninguna mesa a esa hora, se juntan mesas libres.
+        $joined = [];
+        if ($partySize && $staff === null && $this->canJoinTables($business)) {
+            $freeAt = [];
+            foreach ($this->candidateStaff($service) as $candidate) {
+                if ($candidate->capacity === null) {
+                    continue;
+                }
+                $duration = $service->durationFor($candidate) * 60;
+                $block = $duration + $service->buffer_minutes * 60;
+                $ctx = $this->dayContext($business, $candidate, $day);
+                foreach ($ctx['free'] as [$ws, $we]) {
+                    for ($t = $ws; $t + $duration <= $we; $t += $step) {
+                        if ($t >= $earliest && ! $this->overlapsAny($t, $t + $block, $ctx['busy'])) {
+                            $freeAt[$t][] = $candidate;
+                        }
+                    }
+                }
+            }
+            foreach ($freeAt as $t => $free) {
+                if (! isset($byTime[$t]) && ($combo = static::combineTables($free, $partySize))) {
+                    $joined[$t] = $combo;
+                    $byTime[$t] = [$combo[0]];
+                }
+            }
+        }
+
         ksort($byTime);
 
         $loads = $staff ? [] : $this->dailyLoads($business, $day);
@@ -121,10 +149,49 @@ class AvailabilityService
                 'time' => $start->format('H:i'),
                 'start' => $start,
                 'staff_id' => $candidates[0]->id,
+                'join' => isset($joined[$ts]) ? array_map(fn (Staff $m) => $m->id, array_slice($joined[$ts], 1)) : [],
             ];
         }
 
         return $slots;
+    }
+
+    public const MAX_JOINED_TABLES = 4;
+
+    public function canJoinTables(Business $business): bool
+    {
+        return $business->mode() === BookingMode::Tables && (bool) $business->setting('join_tables', true);
+    }
+
+    /**
+     * Mesas libres que, juntas, alcanzan para el grupo: de la más grande a la más pequeña,
+     * con el menor número de mesas posible (máximo 4). Null si no alcanzan.
+     *
+     * @param  array<int, Staff>  $free
+     * @return array<int, Staff>|null
+     */
+    public static function combineTables(array $free, int $partySize): ?array
+    {
+        // De la más grande a la más pequeña; para lo que falta, la mesa más pequeña que alcance
+        // (11 personas: 10 + 2, no 10 + 6).
+        usort($free, fn (Staff $a, Staff $b) => [$b->capacity, $a->id] <=> [$a->capacity, $b->id]);
+        $picked = [];
+        $remaining = $partySize;
+
+        while ($remaining > 0 && $free !== [] && count($picked) < self::MAX_JOINED_TABLES) {
+            $fits = array_values(array_filter($free, fn (Staff $t) => $t->capacity >= $remaining));
+            usort($fits, fn (Staff $a, Staff $b) => [$a->capacity, $a->id] <=> [$b->capacity, $b->id]);
+            $table = $fits[0] ?? $free[0];
+            $picked[] = $table;
+            $remaining -= (int) $table->capacity;
+            $free = array_values(array_filter($free, fn (Staff $t) => $t->id !== $table->id));
+        }
+
+        if ($remaining <= 0) {
+            return $picked;
+        }
+
+        return null;
     }
 
     /**
@@ -264,7 +331,9 @@ class AvailabilityService
             ->all();
 
         $busy = Appointment::withoutGlobalScopes()
-            ->where('staff_id', $staff->id)
+            // La mesa está ocupada si es la principal de una reserva o si se juntó a otra.
+            ->where(fn ($q) => $q->where('staff_id', $staff->id)
+                ->orWhereIn('id', fn ($sub) => $sub->select('appointment_id')->from('appointment_tables')->where('staff_id', $staff->id)))
             ->where('status', '!=', AppointmentStatus::Cancelled->value)
             ->where('starts_at', '<', $dayEnd->addHours(12))
             ->where('blocked_until', '>', $dayStart->subHours(12))
