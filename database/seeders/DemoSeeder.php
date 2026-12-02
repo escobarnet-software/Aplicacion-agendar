@@ -91,7 +91,7 @@ class DemoSeeder extends Seeder
                 'slot_interval' => 15,
                 'min_notice_minutes' => 120,
                 'reminder_2h_enabled' => true,
-                'booking_message' => 'Le pedimos llegar 10 minutos antes. Si es su primera visita, traiga su DUI.',
+                'booking_message' => 'Le pedimos llegar 10 minutos antes. Si es su primera visita, traiga su documento de identidad.',
             ],
         ]);
         $business->forceFill(['created_at' => now()->subMonths(3)])->save();
@@ -146,11 +146,11 @@ class DemoSeeder extends Seeder
         $business->payments()->withoutGlobalScopes()->update(['created_at' => now()->subDays(12)]);
     }
 
-    /** Cliente con cuenta y DUI para probar «Mis citas» (cliente@correo.test / password). */
+    /** Cliente con cuenta para probar «Mis reservas» (cliente@correo.test / password). */
     protected function demoClient(): void
     {
         $account = ClientAccount::firstOrCreate(['email' => 'cliente@correo.test'], [
-            'name' => 'Andrea Michelle Campos', 'phone' => '+50371234567', 'dui' => '01234567-8', 'password' => 'password',
+            'name' => 'Andrea Michelle Campos', 'phone' => '+50371234567', 'password' => 'password',
         ]);
         $account->isVerified() || $account->markVerified();
 

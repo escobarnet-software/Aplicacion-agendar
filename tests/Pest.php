@@ -62,7 +62,7 @@ function user(Business $business, UserRole $role = UserRole::Owner, array $attrs
 {
     return User::create(array_merge([
         'business_id' => $business->id,
-        'name' => 'Usuario '.uniqid(),
+        'name' => 'Carla Beatriz Méndez',
         'email' => uniqid().'@prueba.test',
         'password' => 'password123',
         'role' => $role,

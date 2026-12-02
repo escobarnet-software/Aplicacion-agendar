@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Computed;
 
-/** Crear cuenta con DUI o entrar con teléfono/DUI dentro de cualquier flujo de reserva. */
+/** Crear cuenta o entrar con correo dentro de cualquier flujo de reserva. */
 trait ClientAccountForm
 {
     public string $name = '';
@@ -23,8 +23,6 @@ trait ClientAccountForm
 
     /** register | login: formulario de cuenta en el paso de datos */
     public string $authMode = 'register';
-
-    public string $dui = '';
 
     public string $password = '';
 
@@ -55,7 +53,7 @@ trait ClientAccountForm
 
         $errors = app(ClientVerification::class)->verify($client, $this->emailCode, $this->phoneCode);
         foreach ($errors as $channel => $msg) {
-            $this->addError($channel === 'correo' ? 'emailCode' : 'phoneCode', $msg);
+            $this->addError('phoneCode', $msg);
         }
 
         if ($errors === []) {
@@ -101,7 +99,7 @@ trait ClientAccountForm
         RateLimiter::hit('client-register:'.request()->ip(), 600);
 
         $register->handle([
-            'name' => $this->name, 'dui' => $this->dui, 'phone' => $this->phone, 'email' => $this->email,
+            'name' => $this->name, 'phone' => $this->phone, 'email' => $this->email,
             'password' => $this->password, 'password_confirmation' => $this->password_confirmation,
         ]);
 
@@ -109,7 +107,7 @@ trait ClientAccountForm
         unset($this->client);
     }
 
-    /** Entra con teléfono o DUI ($loginEmail guarda ese dato por compatibilidad). */
+    /** Entra con correo y contraseña. */
     public function loginClient(LoginClientAccount $login): void
     {
         if ($error = $login->handle($this->loginEmail, $this->loginPassword)) {

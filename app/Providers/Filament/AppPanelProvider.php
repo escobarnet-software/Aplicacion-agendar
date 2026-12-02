@@ -12,6 +12,7 @@ use App\Filament\App\Widgets\RevenueByServiceChart;
 use App\Filament\App\Widgets\TodayAppointments;
 use App\Filament\Shared\Pages\UnifiedLogin;
 use App\Http\Middleware\EnsureBusinessOnboarded;
+use App\Http\Middleware\EnsureFullName;
 use App\Http\Middleware\PanelAuthenticate;
 use App\Http\Middleware\SetCurrentBusiness;
 use App\Models\Business;
@@ -97,6 +98,7 @@ class AppPanelProvider extends PanelProvider
             ])
             ->tenantMiddleware([
                 SetCurrentBusiness::class,
+                EnsureFullName::class,
                 EnsureBusinessOnboarded::class,
             ], isPersistent: true)
             ->authMiddleware([

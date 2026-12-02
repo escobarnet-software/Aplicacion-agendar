@@ -136,7 +136,7 @@ class BusinessSettings extends Page
                                 ->options([1 => '1 hora antes', 2 => '2 horas antes', 4 => '4 horas antes', 12 => '12 horas antes', 24 => '24 horas antes', 48 => '48 horas antes'])
                                 ->required()->native(false),
                             Select::make('settings.max_active_per_client')->label('Citas activas por cliente')
-                                ->helperText('Cuántas citas futuras puede tener a la vez una misma persona (cuenta con DUI).')
+                                ->helperText('Cuántas citas futuras puede tener a la vez una misma persona (con su cuenta).')
                                 ->options([1 => '1 cita', 2 => '2 citas', 3 => '3 citas', 5 => '5 citas', 10 => '10 citas'])
                                 ->required()->native(false),
                             Select::make('settings.no_show_limit')->label('Bloquear reservas en línea tras')

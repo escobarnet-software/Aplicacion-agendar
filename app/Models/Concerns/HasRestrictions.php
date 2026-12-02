@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 /**
  * Control de acceso desde el administrador:
  *  - Restringir: no puede entrar hasta una fecha (temporal).
- *  - Banear: no puede entrar nunca más (permanente). Su DUI/teléfono/correo quedan ocupados,
+ *  - Banear: no puede entrar nunca más (permanente). Su teléfono y correo quedan ocupados,
  *    así no puede volver a registrarse con los mismos datos.
  */
 trait HasRestrictions

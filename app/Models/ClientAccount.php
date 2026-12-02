@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\StoresDatesInUtc;
 use App\Support\Dui;
+use App\Support\FullName;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -51,10 +52,16 @@ class ClientAccount extends Authenticatable
         return $this;
     }
 
-    /** Confirmó su correo y su teléfono con los códigos. */
+    /** Confirmó su teléfono con el código. */
     public function isVerified(): bool
     {
-        return $this->email_verified_at !== null && $this->phone_verified_at !== null;
+        return $this->phone_verified_at !== null;
+    }
+
+    /** Tiene nombre y apellido (los apodos sueltos deben completarse). */
+    public function hasFullName(): bool
+    {
+        return FullName::isValid($this->name);
     }
 
     public function maskedEmail(): string

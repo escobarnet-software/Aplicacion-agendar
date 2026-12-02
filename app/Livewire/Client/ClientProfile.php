@@ -4,7 +4,9 @@ namespace App\Livewire\Client;
 
 use App\Models\ClientAccount;
 use App\Rules\SalvadoranPhone;
+use App\Rules\ValidFullName;
 use App\Services\ClientVerification;
+use App\Support\FullName;
 use App\Support\Phone;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -13,7 +15,7 @@ use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
-/** Perfil del cliente: sus datos y su contraseña. El DUI no se cambia desde la app. */
+/** Perfil del cliente: sus datos y su contraseña. */
 #[Layout('layouts.client-app')]
 class ClientProfile extends Component
 {
@@ -44,7 +46,7 @@ class ClientProfile extends Component
         $c = Auth::guard('client')->user();
 
         $this->validate([
-            'name' => ['required', 'string', 'min:3', 'max:120'],
+            'name' => ['required', 'string', 'max:120', new ValidFullName],
             'phone' => ['required', new SalvadoranPhone, function ($a, $v, $fail) use ($c) {
                 if (($p = Phone::normalize($v)) && ClientAccount::where('phone', $p)->whereKeyNot($c->id)->exists()) {
                     $fail('Ese teléfono ya lo usa otra cuenta.');
@@ -56,14 +58,11 @@ class ClientProfile extends Component
         $email = strtolower(trim($this->email));
         $phone = Phone::normalize($this->phone);
         $changed = [];
-        if ($email !== $c->email) {
-            $changed['email_verified_at'] = null;
-        }
         if ($phone !== $c->phone) {
             $changed['phone_verified_at'] = null;
         }
 
-        $c->forceFill(['name' => trim($this->name), 'phone' => $phone, 'email' => $email] + $changed)->save();
+        $c->forceFill(['name' => FullName::normalize($this->name), 'phone' => $phone, 'email' => $email] + $changed)->save();
 
         // Correo o teléfono nuevos: hay que confirmarlos con un código antes de seguir.
         if ($changed !== []) {

@@ -77,7 +77,7 @@ class RestrictionActions
             ->visible(fn (Model $record) => ! $record->isBanned() && ! static::isSelf($record))
             ->requiresConfirmation()
             ->modalHeading('Banear para siempre')
-            ->modalDescription('No podrá volver a entrar. Su DUI, teléfono y correo quedan bloqueados para que no se registre de nuevo. Se puede deshacer con «Quitar sanción».')
+            ->modalDescription('No podrá volver a entrar. Su correo y su teléfono quedan bloqueados para que no se registre de nuevo. Se puede deshacer con «Quitar sanción».')
             ->schema([TextInput::make('reason')->label('Motivo')->required()->maxLength(300)])
             ->action(function (Model $record, array $data) {
                 $record->ban($data['reason']);

@@ -3,7 +3,7 @@
 
     <main class="enter mt-8 rounded-3xl bg-white p-6 ring-1 ring-black/5 sm:p-8">
         <h1 class="text-2xl font-semibold tracking-tight">{{ $mode === 'register' ? 'Crear mi cuenta' : 'Bienvenido' }}</h1>
-        <p class="mt-1 text-[15px] text-slate-600">{{ $mode === 'register' ? 'Con su DUI, una sola vez. Le sirve en todos los negocios.' : 'Entre con su teléfono o su DUI para reservar y ver sus citas.' }}</p>
+        <p class="mt-1 text-[15px] text-slate-600">{{ $mode === 'register' ? 'Una sola vez. Le sirve en todos los negocios.' : 'Entre con su correo y su contraseña.' }}</p>
 
         @if (session('restricted'))
             <p class="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-900" role="alert">{{ session('restricted') }}</p>
@@ -12,8 +12,7 @@
         @if ($mode === 'register')
             <form wire:submit="register" class="mt-6 grid gap-4" novalidate>
                 @foreach ([
-                    ['name', 'Nombre completo (como en su DUI)', 'text', 'name', null],
-                    ['dui', 'DUI', 'text', 'off', '01234567-8'],
+                    ['name', 'Nombre completo', 'text', 'name', 'Nombre y apellido'],
                     ['phone', 'WhatsApp', 'tel', 'tel-national', '7000-0000'],
                     ['email', 'Correo electrónico', 'email', 'email', 'nombre@correo.com'],
                     ['password', 'Contraseña', 'password', 'new-password', null],
@@ -22,9 +21,10 @@
                     <div>
                         <label for="{{ $f }}" class="mb-1.5 block text-sm font-medium">{{ $label }}</label>
                         <input id="{{ $f }}" type="{{ $type }}" wire:model="{{ $f }}" autocomplete="{{ $auto }}" @if ($ph) placeholder="{{ $ph }}" @endif
-                            @if ($f === 'dui') inputmode="numeric" data-mask="dui" @elseif ($f === 'phone') inputmode="numeric" data-mask="phone" @endif class="field" @error($f) aria-invalid="true" aria-describedby="{{ $f }}-e" @enderror>
+                            @if ($f === 'phone') inputmode="numeric" data-mask="phone" @endif class="field" @error($f) aria-invalid="true" aria-describedby="{{ $f }}-e" @enderror>
                         @error($f)<p id="{{ $f }}-e" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
-                        @if ($f === 'dui')<p class="mt-1.5 text-sm text-slate-600">El guion se pone solo. @if (config('saas.demo'))En esta demostración sirve cualquier DUI de 9 dígitos.@endif</p>@endif
+                        @if ($f === 'name')<p class="mt-1.5 text-sm text-slate-600">Su nombre y apellido reales, sin apodos. Ej.: Juan José Pérez López.</p>@endif
+                        @if ($f === 'phone')<p class="mt-1.5 text-sm text-slate-600">Le enviaremos un código a este número para activar su cuenta.</p>@endif
                         @if ($f === 'password')<p class="mt-1.5 text-sm text-slate-600">Mínimo 8 caracteres, con letras y números.</p>@endif
                     </div>
                 @endforeach
@@ -34,8 +34,8 @@
         @else
             <form wire:submit="login" class="mt-6 grid gap-4" novalidate>
                 <div>
-                    <label for="identifier" class="mb-1.5 block text-sm font-medium">Teléfono o DUI</label>
-                    <input id="identifier" type="text" wire:model="identifier" autocomplete="username" inputmode="numeric" data-mask="dui-or-phone" placeholder="7000-0000 o 01234567-8" class="field" @error('identifier') aria-invalid="true" aria-describedby="identifier-e" @enderror>
+                    <label for="identifier" class="mb-1.5 block text-sm font-medium">Correo electrónico</label>
+                    <input id="identifier" type="email" wire:model="identifier" autocomplete="email" inputmode="email" autocapitalize="none" placeholder="nombre@correo.com" class="field" @error('identifier') aria-invalid="true" aria-describedby="identifier-e" @enderror>
                     @error('identifier')<p id="identifier-e" class="mt-1.5 text-sm text-rose-700" role="alert">{{ $message }}</p>@enderror
                 </div>
                 <div>

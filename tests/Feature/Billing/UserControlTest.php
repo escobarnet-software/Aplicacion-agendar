@@ -3,6 +3,7 @@
 use App\Enums\UserRole;
 use App\Filament\Admin\Resources\ClientAccounts\Pages\ManageClientAccounts;
 use App\Filament\Admin\Resources\Users\Pages\ManageUsers;
+use App\Filament\App\Pages\CompleteName;
 use App\Livewire\Client\ClientAuth;
 use App\Models\ClientAccount;
 use App\Models\User;
@@ -12,7 +13,7 @@ use Livewire\Livewire;
 
 beforeEach(function () {
     $this->admin = User::create(['name' => 'Admin', 'email' => 'root@escobarnet.test', 'password' => 'password123', 'role' => UserRole::SuperAdmin, 'email_verified_at' => now()]);
-    $this->client = ClientAccount::create(['name' => 'Ana Rivas', 'email' => 'ana@correo.test', 'phone' => '+50370001234', 'dui' => '01234567-8', 'password' => 'password123'])->markVerified();
+    $this->client = ClientAccount::create(['name' => 'Ana Rivas', 'email' => 'ana@correo.test', 'phone' => '+50370001234', 'password' => 'password123'])->markVerified();
     $this->business = business();
     $this->owner = user($this->business, UserRole::Owner, ['email' => 'dueno@negocio.test']);
 });
@@ -32,7 +33,7 @@ it('el admin restringe a un cliente por días: no entra y ve hasta cuándo; lueg
     expect($this->client->fresh()->isSuspended())->toBeTrue();
 
     Auth::guard('web')->logout();
-    Livewire::test(ClientAuth::class)->set('identifier', '7000-1234')->set('password', 'password123')->call('login')
+    Livewire::test(ClientAuth::class)->set('identifier', 'ana@correo.test')->set('password', 'password123')->call('login')
         ->assertHasErrors(['identifier']);
     expect(Auth::guard('client')->check())->toBeFalse();
 
@@ -41,7 +42,7 @@ it('el admin restringe a un cliente por días: no entra y ve hasta cuándo; lueg
     expect($this->client->fresh()->isRestricted())->toBeFalse();
 });
 
-it('el admin banea para siempre: no puede entrar ni registrarse otra vez con el mismo DUI o teléfono', function () {
+it('el admin banea para siempre: no puede entrar ni registrarse otra vez con el mismo correo o teléfono', function () {
     asAdmin($this);
     Livewire::test(ManageClientAccounts::class)
         ->callTableAction('ban', $this->client, ['reason' => 'Fraude'])
@@ -52,9 +53,9 @@ it('el admin banea para siempre: no puede entrar ni registrarse otra vez con el 
 
     Auth::guard('web')->logout();
     Livewire::test(ClientAuth::class)->set('mode', 'register')
-        ->set('name', 'Ana Otra Vez')->set('dui', '01234567-8')->set('phone', '7000-1234')->set('email', 'otra@correo.test')
+        ->set('name', 'Ana Otra Rivas')->set('phone', '7000-1234')->set('email', 'ana@correo.test')
         ->set('password', 'clave1234')->set('password_confirmation', 'clave1234')
-        ->call('register')->assertHasErrors(['dui_normalized', 'phone']);
+        ->call('register')->assertHasErrors(['email', 'phone']);
 
     asAdmin($this);
     Livewire::test(ManageClientAccounts::class)->callTableAction('lift', $c);
@@ -94,7 +95,7 @@ it('el admin elimina cuentas, pero no a sí mismo', function () {
 });
 
 it('acciones en lote: restringir varios a la vez', function () {
-    $other = ClientAccount::create(['name' => 'Luis', 'email' => 'luis@correo.test', 'phone' => '+50370009999', 'dui' => '00000001-8', 'password' => 'password123']);
+    $other = ClientAccount::create(['name' => 'Luis', 'email' => 'luis@correo.test', 'phone' => '+50370009999', 'password' => 'password123']);
     asAdmin($this);
 
     Livewire::test(ManageClientAccounts::class)
@@ -102,4 +103,28 @@ it('acciones en lote: restringir varios a la vez', function () {
 
     expect($this->client->fresh()->isSuspended())->toBeTrue()->and($other->fresh()->isSuspended())->toBeTrue();
     Livewire::test(ManageClientAccounts::class)->filterTable('access', 'restringido')->assertCanSeeTableRecords([$this->client, $other]);
+});
+
+it('usuarios del panel con apodo deben completar su nombre antes de seguir', function () {
+    $this->owner->forceFill(['name' => 'Juanjo'])->save();
+    $this->actingAs($this->owner);
+
+    $this->get('/app/'.$this->business->slug)->assertRedirect('/app/'.$this->business->slug.'/completar-nombre');
+    $this->get('/app/'.$this->business->slug.'/completar-nombre')->assertOk()->assertSee('Complete su nombre');
+
+    Filament::setCurrentPanel('app');
+    Filament::setTenant($this->business);
+    Livewire::test(CompleteName::class)->fillForm(['name' => 'Juanjo'])->call('save')->assertHasFormErrors(['name']);
+    Livewire::test(CompleteName::class)->fillForm(['name' => 'juan josé ramírez'])->call('save')->assertHasNoFormErrors();
+
+    expect($this->owner->fresh()->name)->toBe('Juan José Ramírez');
+    $this->get('/app/'.$this->business->slug)->assertOk();
+});
+
+it('el admin filtra clientes con nombre incompleto', function () {
+    $nick = ClientAccount::create(['name' => 'Juanjo', 'email' => 'jj@correo.test', 'phone' => '+50370008888', 'password' => 'password123']);
+    asAdmin($this);
+
+    Livewire::test(ManageClientAccounts::class)->filterTable('incomplete_name')
+        ->assertCanSeeTableRecords([$nick])->assertCanNotSeeTableRecords([$this->client]);
 });

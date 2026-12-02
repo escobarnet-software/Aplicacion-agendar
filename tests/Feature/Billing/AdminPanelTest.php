@@ -16,7 +16,7 @@ beforeEach(function () {
     user($this->business);
     $staff = staffMember($this->business);
     $service = service($this->business, 30, 0, [$staff]);
-    $account = ClientAccount::create(['name' => 'Ana', 'email' => 'ana@correo.test', 'phone' => '+50370001111', 'dui' => '01234567-8', 'password' => 'password123']);
+    $account = ClientAccount::create(['name' => 'Ana', 'email' => 'ana@correo.test', 'phone' => '+50370001111', 'password' => 'password123']);
     $c = Customer::withoutGlobalScopes()->create(['business_id' => $this->business->id, 'client_account_id' => $account->id, 'name' => 'Ana', 'phone' => '+50370001111']);
     Appointment::withoutGlobalScopes()->create(['business_id' => $this->business->id, 'customer_id' => $c->id, 'staff_id' => $staff->id, 'service_id' => $service->id, 'starts_at' => sv('2026-12-08 09:00'), 'ends_at' => sv('2026-12-08 09:30')]);
 });

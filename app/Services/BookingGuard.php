@@ -33,6 +33,10 @@ class BookingGuard
             return $client->restrictionMessage();
         }
 
+        if (! $client->hasFullName()) {
+            return 'Antes de reservar, escriba su nombre completo (nombre y apellido) en «Perfil».';
+        }
+
         // 1. El negocio lo bloqueó (a mano o por inasistencias).
         $customer = Customer::withoutGlobalScopes()->where('business_id', $business->id)
             ->where(fn ($q) => $q->where('client_account_id', $client->id)->orWhere('phone', $client->phone))

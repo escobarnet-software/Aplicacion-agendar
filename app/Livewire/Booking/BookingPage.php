@@ -319,7 +319,7 @@ class BookingPage extends Component
         $client = $this->client;
 
         if (! $client) {
-            $this->addError('form', 'Para reservar necesita su cuenta con DUI. Créela o inicie sesión.');
+            $this->addError('form', 'Para reservar necesita una cuenta. Créela o entre con su correo.');
 
             return;
         }

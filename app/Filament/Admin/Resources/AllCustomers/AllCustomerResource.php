@@ -54,7 +54,7 @@ class AllCustomerResource extends Resource
                 TextColumn::make('business.name')->label('Negocio')->searchable(),
                 TextColumn::make('appointments_count')->label('Citas')->counts('appointments'),
                 TextColumn::make('no_show_count')->label('Inasistencias')->badge()->color(fn (int $state) => $state ? 'danger' : 'gray'),
-                IconColumn::make('client_account_id')->label('Cuenta DUI')->boolean()->state(fn (Customer $r) => $r->client_account_id !== null),
+                IconColumn::make('client_account_id')->label('Tiene cuenta')->boolean()->state(fn (Customer $r) => $r->client_account_id !== null),
                 TextColumn::make('created_at')->label('Alta')->date('d/m/Y')->sortable(),
             ])
             ->filters([SelectFilter::make('business_id')->label('Negocio')->relationship('business', 'name')->searchable()])

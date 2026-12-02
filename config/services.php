@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // SMS de respaldo para el código de verificación del teléfono.
+    'twilio' => [
+        'sid' => env('TWILIO_SID'),
+        'token' => env('TWILIO_TOKEN'),
+        'from' => env('TWILIO_FROM'),
+    ],
+
 ];

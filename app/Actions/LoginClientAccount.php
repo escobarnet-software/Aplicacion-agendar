@@ -3,14 +3,12 @@
 namespace App\Actions;
 
 use App\Models\ClientAccount;
-use App\Support\Dui;
-use App\Support\Phone;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
- * El cliente entra con su teléfono o su DUI (no con correo).
+ * El cliente entra con su correo y su contraseña.
  * Devuelve null si entró, o el mensaje de error para mostrar.
  */
 class LoginClientAccount
@@ -22,7 +20,7 @@ class LoginClientAccount
         $account = static::find($identifier);
 
         // Límite por dispositivo (IP) y por cuenta: frena a quien prueba claves.
-        $keys = ['client-login-ip:'.request()->ip(), 'client-login-id:'.($account?->id ?? sha1(preg_replace('/\D/', '', $identifier)))];
+        $keys = ['client-login-ip:'.request()->ip(), 'client-login-id:'.($account?->id ?? sha1(strtolower(trim($identifier))))];
 
         foreach ($keys as $key) {
             if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
@@ -40,7 +38,7 @@ class LoginClientAccount
                 RateLimiter::hit($key, 300);
             }
 
-            return 'El teléfono/DUI o la contraseña no coinciden.';
+            return 'El correo o la contraseña no coinciden.';
         }
 
         if ($account->isRestricted()) {
@@ -57,17 +55,11 @@ class LoginClientAccount
         return null;
     }
 
-    /** Busca la cuenta por DUI (9 dígitos) o por teléfono (8 dígitos, con o sin 503). */
+    /** Busca la cuenta por correo (sin importar mayúsculas ni espacios). */
     public static function find(string $identifier): ?ClientAccount
     {
-        $digits = preg_replace('/\D/', '', $identifier);
+        $email = strtolower(trim($identifier));
 
-        if (strlen($digits) === 9 && Dui::isValid($digits)) {
-            return ClientAccount::findByDui($digits);
-        }
-
-        $phone = Phone::normalize($identifier);
-
-        return $phone ? ClientAccount::where('phone', $phone)->first() : null;
+        return filter_var($email, FILTER_VALIDATE_EMAIL) ? ClientAccount::where('email', $email)->first() : null;
     }
 }

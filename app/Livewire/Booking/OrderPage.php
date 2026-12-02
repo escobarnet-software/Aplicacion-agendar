@@ -172,7 +172,13 @@ class OrderPage extends Component
 
         $client = $this->client;
         if (! $client) {
-            $this->addError('form', 'Para pedir necesita su cuenta con DUI. Créela o inicie sesión.');
+            $this->addError('form', 'Para pedir necesita una cuenta. Créela o entre con su correo.');
+
+            return;
+        }
+
+        if (! $client->hasFullName()) {
+            $this->addError('form', 'Antes de pedir, escriba su nombre completo (nombre y apellido) en «Perfil».');
 
             return;
         }

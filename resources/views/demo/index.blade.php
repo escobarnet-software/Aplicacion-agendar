@@ -66,7 +66,7 @@
                 <span class="flex size-10 items-center justify-center rounded-full bg-[var(--brand-soft)] font-semibold text-[var(--brand)]">1</span>
                 <div>
                     <p class="text-lg font-semibold">Pida una cita como cliente</p>
-                    <p class="mt-1 text-[15px] text-slate-700">Entra a la app como Andrea (ella entra con su teléfono o DUI). Toque <strong>Reservar</strong> → elija <strong>Clínica Dental Sonrisa Plena</strong> → un servicio → un horario → <strong>Enviar solicitud de cita</strong>. Su cita queda <strong>«Esperando confirmación»</strong>: el cliente no puede confirmarla.</p>
+                    <p class="mt-1 text-[15px] text-slate-700">Entra a la app como Andrea (ella entra con su correo). Toque <strong>Reservar</strong> → elija <strong>Clínica Dental Sonrisa Plena</strong> → un servicio → un horario → <strong>Enviar solicitud de cita</strong>. Su cita queda <strong>«Esperando confirmación»</strong>: el cliente no puede confirmarla.</p>
                     <div class="mt-3 flex flex-col gap-2 sm:flex-row">{!! $quick('cliente', 'Entrar como cliente (Andrea)') !!}</div>
                 </div>
             </li>
@@ -150,7 +150,7 @@
             <table class="w-full min-w-[520px] text-left text-[15px]">
                 <thead class="text-sm text-slate-600"><tr><th class="py-2 pr-4 font-medium">Quién</th><th class="py-2 pr-4 font-medium">Entra con</th><th class="py-2 font-medium">Entra en</th></tr></thead>
                 <tbody class="divide-y divide-slate-100">
-                    <tr><td class="py-2.5 pr-4">Cliente (Andrea)</td><td class="py-2.5 pr-4">Teléfono 7123-4567 o DUI 01234567-8</td><td class="py-2.5">/mi</td></tr>
+                    <tr><td class="py-2.5 pr-4">Cliente (Andrea)</td><td class="py-2.5 pr-4">cliente@correo.test</td><td class="py-2.5">/mi</td></tr>
                     <tr><td class="py-2.5 pr-4">Dueña, clínica dental</td><td class="py-2.5 pr-4">duena@sonrisaplena.test</td><td class="py-2.5">/app</td></tr>
                     <tr><td class="py-2.5 pr-4">Recepcionista</td><td class="py-2.5 pr-4">recepcion@sonrisaplena.test</td><td class="py-2.5">/app</td></tr>
                     <tr><td class="py-2.5 pr-4">Profesional</td><td class="py-2.5 pr-4">jhernandez@sonrisaplena.test</td><td class="py-2.5">/app</td></tr>

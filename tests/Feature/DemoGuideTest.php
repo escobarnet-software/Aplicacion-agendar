@@ -8,7 +8,7 @@ beforeEach(function () {
     $this->business = business();
     User::create(['business_id' => $this->business->id, 'name' => 'Dueña', 'email' => 'duena@sonrisaplena.test', 'password' => 'password', 'role' => UserRole::Owner, 'email_verified_at' => now()]);
     User::create(['name' => 'Admin', 'email' => 'admin@escobarnet.test', 'password' => 'password', 'role' => UserRole::SuperAdmin, 'email_verified_at' => now()]);
-    ClientAccount::create(['name' => 'Andrea', 'email' => 'cliente@correo.test', 'phone' => '+50371234567', 'dui' => '01234567-8', 'password' => 'password']);
+    ClientAccount::create(['name' => 'Andrea', 'email' => 'cliente@correo.test', 'phone' => '+50371234567', 'password' => 'password']);
 });
 
 it('muestra la guía con los botones solo en modo demo', function () {

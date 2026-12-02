@@ -5,6 +5,8 @@ namespace App\Filament\Admin\Resources\Users;
 use App\Enums\UserRole;
 use App\Filament\Admin\Support\RestrictionActions;
 use App\Models\User;
+use App\Rules\ValidFullName;
+use App\Support\FullName;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
@@ -55,7 +57,7 @@ class UserResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('name')->label('Nombre')->required(),
+            TextInput::make('name')->label('Nombre completo')->required()->rule(new ValidFullName)->dehydrateStateUsing(fn ($state) => FullName::normalize($state)),
             TextInput::make('email')->label('Correo')->email()->required()->unique(ignoreRecord: true),
             Select::make('business_id')->label('Negocio')->relationship('business', 'name')->searchable()->preload()
                 ->required(fn ($get) => $get('role') !== UserRole::SuperAdmin->value),
@@ -74,7 +76,8 @@ class UserResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->modifyQueryUsing(fn ($query) => $query->with('business'))
             ->columns([
-                TextColumn::make('name')->label('Nombre')->searchable()->weight('medium'),
+                TextColumn::make('name')->label('Nombre')->searchable()->weight('medium')
+                    ->description(fn (User $r) => $r->isSuperAdmin() || FullName::isValid($r->name) ? null : 'Nombre incompleto: deberá completarlo'),
                 TextColumn::make('email')->label('Correo')->searchable()->copyable(),
                 TextColumn::make('business.name')->label('Negocio')->placeholder('Escobar Net')->searchable(),
                 TextColumn::make('role')->label('Rol')->badge(),

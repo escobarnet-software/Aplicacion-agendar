@@ -5,8 +5,8 @@ namespace App\Filament\Admin\Resources\ClientAccounts;
 use App\Filament\Admin\Support\RestrictionActions;
 use App\Models\ClientAccount;
 use App\Rules\SalvadoranPhone;
-use App\Rules\ValidDui;
-use App\Support\Dui;
+use App\Rules\ValidFullName;
+use App\Support\FullName;
 use App\Support\Phone;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -19,12 +19,13 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Hash;
 use UnitEnum;
 
-/** Cuentas de clientes finales (con DUI) en toda la plataforma. */
+/** Cuentas de clientes finales en toda la plataforma. */
 class ClientAccountResource extends Resource
 {
     protected static ?string $model = ClientAccount::class;
@@ -58,11 +59,10 @@ class ClientAccountResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('name')->label('Nombre')->required(),
+            TextInput::make('name')->label('Nombre completo')->required()->rule(new ValidFullName)->dehydrateStateUsing(fn ($state) => FullName::normalize($state)),
             TextInput::make('email')->label('Correo')->email()->required()->unique(ignoreRecord: true),
             TextInput::make('phone')->label('WhatsApp (para entrar)')->required()->rule(new SalvadoranPhone)
                 ->formatStateUsing(fn ($state) => Phone::display($state))->dehydrateStateUsing(fn ($state) => Phone::normalize($state)),
-            TextInput::make('dui')->label('DUI')->mask('99999999-9')->placeholder('01234567-8')->required()->rule(new ValidDui)->dehydrateStateUsing(fn ($state) => Dui::normalize($state)),
             TextInput::make('password')->label('Nueva contraseña')->password()->revealable()
                 ->dehydrated(fn ($state) => filled($state))->dehydrateStateUsing(fn ($state) => Hash::make($state)),
         ])->columns(2);
@@ -73,8 +73,8 @@ class ClientAccountResource extends Resource
         return $table
             ->defaultSort('created_at', 'desc')
             ->columns([
-                TextColumn::make('name')->label('Nombre')->searchable()->weight('medium'),
-                TextColumn::make('dui')->label('DUI')->formatStateUsing(fn ($state) => Dui::mask($state)),
+                TextColumn::make('name')->label('Nombre')->searchable()->weight('medium')
+                    ->description(fn (ClientAccount $r) => $r->hasFullName() ? null : 'Nombre incompleto: deberá completarlo'),
                 TextColumn::make('phone')->label('WhatsApp')->formatStateUsing(fn ($state) => Phone::display($state))->searchable(),
                 IconColumn::make('verified')->label('Verificada')->boolean()->alignCenter()
                     ->state(fn (ClientAccount $r) => $r->isVerified()),
@@ -94,8 +94,10 @@ class ClientAccountResource extends Resource
             ])
             ->filters([
                 RestrictionActions::statusFilter(),
-                TernaryFilter::make('verified')->label('Verificada')
-                    ->queries(true: fn ($q) => $q->whereNotNull('email_verified_at')->whereNotNull('phone_verified_at'), false: fn ($q) => $q->where(fn ($w) => $w->whereNull('email_verified_at')->orWhereNull('phone_verified_at'))),
+                TernaryFilter::make('verified')->label('Teléfono verificado')
+                    ->queries(true: fn ($q) => $q->whereNotNull('phone_verified_at'), false: fn ($q) => $q->whereNull('phone_verified_at')),
+                Filter::make('incomplete_name')->label('Nombre incompleto (un solo nombre)')
+                    ->query(fn ($query) => $query->whereRaw("position(' ' in trim(name)) = 0")),
             ])
             ->toolbarActions([BulkActionGroup::make(RestrictionActions::bulk())]);
     }

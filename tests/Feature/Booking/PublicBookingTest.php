@@ -8,13 +8,11 @@ use App\Enums\MessageTemplate;
 use App\Jobs\SendAppointmentMessage;
 use App\Livewire\Booking\BookingPage;
 use App\Livewire\Booking\ManageAppointment;
-use App\Mail\VerificationCodeMail;
 use App\Models\Appointment;
 use App\Models\ClientAccount;
 use App\Models\Customer;
 use App\Support\Phone;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
@@ -28,7 +26,7 @@ beforeEach(function () {
 function clientAccount(array $attrs = []): ClientAccount
 {
     return ClientAccount::create(array_merge([
-        'name' => 'Ana Gabriela Rivas', 'email' => uniqid().'@correo.test', 'phone' => '+50370001234', 'dui' => '01234567-8', 'password' => 'password123',
+        'name' => 'Ana Gabriela Rivas', 'email' => uniqid().'@correo.test', 'phone' => '+50370001234', 'password' => 'password123',
     ], $attrs))->markVerified();
 }
 
@@ -68,7 +66,7 @@ it('reserva de punta a punta desde la página pública', function () {
         ->and($appointment->customer->phone)->toBe('+50370001234');
 });
 
-it('sin cuenta con DUI no se puede reservar', function () {
+it('sin cuenta no se puede reservar', function () {
     Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
         ->call('selectService', $this->service->id)
         ->call('selectDate', '2026-12-08')
@@ -80,48 +78,45 @@ it('sin cuenta con DUI no se puede reservar', function () {
     expect(Appointment::withoutGlobalScopes()->count())->toBe(0);
 });
 
-it('el cliente crea su cuenta con DUI dentro del flujo, confirma sus dos códigos y reserva', function () {
+it('el cliente crea su cuenta dentro del flujo, confirma el código del teléfono y reserva', function () {
     config(['saas.show_codes' => true]);
-    Mail::fake();
 
     $page = Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
         ->call('selectService', $this->service->id)
         ->call('selectDate', '2026-12-08')
         ->call('selectSlot', '09:00')
-        ->set('name', 'Carlos López')->set('dui', '012345678')->set('phone', '7111-2222')
+        ->set('name', 'Carlos López Ramírez')->set('phone', '7111-2222')
         ->set('email', 'carlos@correo.test')->set('password', 'clave1234')->set('password_confirmation', 'clave1234')
         ->call('registerClient')
         ->assertHasNoErrors()
         ->assertSee('Confirme que es usted');
 
-    Mail::assertSent(VerificationCodeMail::class, fn ($m) => $m->hasTo('carlos@correo.test') && $m->code === session('demo_codes.correo'));
-
-    // Sin códigos no puede reservar.
+    // Sin el código no puede reservar.
     $this->travel(5)->seconds();
     $page->call('book')->assertHasErrors('form');
 
-    $page->set('emailCode', session('demo_codes.correo'))->set('phoneCode', session('demo_codes.telefono'))
+    $page->set('phoneCode', session('demo_codes.telefono'))
         ->call('verifyCodes')->assertHasNoErrors()
         ->call('book')
         ->assertSet('step', 'done');
 
     $customer = Appointment::withoutGlobalScopes()->sole()->customer;
     expect($customer->phone)->toBe('+50371112222')
-        ->and($customer->clientAccount->dui)->toBe('01234567-8');
+        ->and($customer->clientAccount->email)->toBe('carlos@correo.test');
 });
 
-it('rechaza un DUI con dígito verificador inválido o repetido', function () {
-    clientAccount(['email' => 'otro@correo.test']);
+it('rechaza nombres incompletos y correos repetidos al crear la cuenta', function () {
+    clientAccount(['email' => 'otro@correo.test', 'phone' => '+50370009999']);
 
     Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
-        ->set('name', 'X Y Z')->set('dui', '12345678-9')->set('phone', '7111-2222')->set('email', 'a@a.test')
+        ->set('name', 'Juanjo')->set('phone', '7111-2222')->set('email', 'a@a.test')
         ->set('password', 'clave1234')->set('password_confirmation', 'clave1234')
-        ->call('registerClient')->assertHasErrors('dui');
+        ->call('registerClient')->assertHasErrors('name');
 
     Livewire::test(BookingPage::class, ['slug' => 'clinica-prueba'])
-        ->set('name', 'X Y Z')->set('dui', '01234567-8')->set('phone', '7111-2222')->set('email', 'b@b.test')
+        ->set('name', 'Juan José Pérez')->set('phone', '7111-2222')->set('email', 'OTRO@correo.test')
         ->set('password', 'clave1234')->set('password_confirmation', 'clave1234')
-        ->call('registerClient')->assertHasErrors('dui_normalized');
+        ->call('registerClient')->assertHasErrors('email');
 });
 
 it('limita las citas activas por cliente en un negocio', function () {

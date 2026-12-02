@@ -18,8 +18,6 @@ class ClientAuth extends Component
 
     public string $name = '';
 
-    public string $dui = '';
-
     public string $phone = '';
 
     public string $email = '';
@@ -37,13 +35,13 @@ class ClientAuth extends Component
         $this->mode = request()->routeIs('client.register') ? 'register' : $this->mode;
     }
 
-    /** Teléfono o DUI para entrar. */
+    /** Correo para entrar. */
     public string $identifier = '';
 
     public function login(LoginClientAccount $login): void
     {
         $this->validate(['identifier' => 'required', 'password' => 'required'], [
-            'identifier.required' => 'Escriba su teléfono o su DUI.',
+            'identifier.required' => 'Escriba su correo.',
             'password.required' => 'Escriba su contraseña.',
         ]);
 
@@ -59,7 +57,7 @@ class ClientAuth extends Component
 
     public function register(RegisterClientAccount $register): void
     {
-        $register->handle($this->only(['name', 'dui', 'phone', 'email', 'password', 'password_confirmation']));
+        $register->handle($this->only(['name', 'phone', 'email', 'password', 'password_confirmation']));
         $this->redirectRoute('client.verify');
     }
 

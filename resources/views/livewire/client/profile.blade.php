@@ -1,7 +1,7 @@
 <div class="app-content mx-auto min-h-svh w-full max-w-xl">
     <header class="app-safe-top bg-white px-5 pb-5 pt-4">
         <h1 class="text-[26px] font-semibold tracking-tight">Perfil</h1>
-        <p class="mt-1 text-[15px] text-slate-600">DUI {{ $client->maskedDui() }}</p>
+        <p class="mt-1 text-[15px] text-slate-600">{{ $client->email }}</p>
     </header>
 
     <main class="space-y-5 px-5 pt-5">
@@ -18,7 +18,7 @@
                     @error($f)<p id="{{ $f }}-e" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
                 </div>
             @endforeach
-            <p class="text-sm text-slate-600">Para cambiar su DUI, escriba al negocio o a soporte.</p>
+            <p class="text-sm text-slate-600">Si cambia su WhatsApp, le enviaremos un código para confirmarlo.</p>
             <button type="submit" class="press brand-bg h-12 rounded-xl font-medium">Guardar cambios</button>
         </form>
 

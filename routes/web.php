@@ -11,6 +11,7 @@ use App\Livewire\Booking\OrderPage;
 use App\Livewire\Booking\StayBooking;
 use App\Livewire\Client\BusinessDirectory;
 use App\Livewire\Client\ClientAuth;
+use App\Livewire\Client\ClientCompleteName;
 use App\Livewire\Client\ClientHome;
 use App\Livewire\Client\ClientProfile;
 use App\Livewire\Client\ClientVerify;
@@ -50,6 +51,7 @@ Route::prefix('mi')->group(function () {
     Route::get('/manifest.webmanifest', [PwaController::class, 'clientApp'])->name('pwa.manifest.client');
 
     Route::middleware('auth:client')->get('/verificar', ClientVerify::class)->name('client.verify');
+    Route::middleware('auth:client')->get('/completar-nombre', ClientCompleteName::class)->name('client.complete-name');
 
     Route::middleware(['auth:client', EnsureClientIsVerified::class])->group(function () {
         Route::get('/', ClientHome::class)->name('client.home');

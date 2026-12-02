@@ -7,6 +7,7 @@ use App\Enums\AppointmentSource;
 use App\Jobs\SendReceiptEmail;
 use App\Livewire\Client\BusinessDirectory;
 use App\Livewire\Client\ClientAuth;
+use App\Livewire\Client\ClientCompleteName;
 use App\Livewire\Client\ClientProfile;
 use App\Livewire\Client\ClientVerify;
 use App\Mail\ReceiptMail;
@@ -14,7 +15,7 @@ use App\Models\Appointment;
 use App\Models\ClientAccount;
 use App\Models\Customer;
 use App\Services\ClientVerification;
-use App\Support\Dui;
+use App\Support\FullName;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -25,7 +26,7 @@ beforeEach(function () {
     $this->business = business(['name' => 'Barbería del Centro', 'slug' => 'barberia-centro', 'municipality' => 'Soyapango']);
     $this->staff = staffMember($this->business);
     $this->service = service($this->business, 30, 0, [$this->staff]);
-    $this->client = ClientAccount::create(['name' => 'Ana Rivas', 'email' => 'ana@correo.test', 'phone' => '+50370001234', 'dui' => '01234567-8', 'password' => 'password123'])->markVerified();
+    $this->client = ClientAccount::create(['name' => 'Ana Rivas', 'email' => 'ana@correo.test', 'phone' => '+50370001234', 'password' => 'password123'])->markVerified();
 });
 
 it('sin sesión la app manda a entrar', function () {
@@ -68,23 +69,18 @@ it('sirve el manifest de la app de clientes', function () {
     $this->getJson('/mi/manifest.webmanifest')->assertOk()->assertJsonPath('start_url', '/mi')->assertJsonPath('display', 'standalone');
 });
 
-it('el cliente entra con su teléfono o con su DUI, sin correo', function () {
-    Livewire::test(ClientAuth::class)->set('identifier', '7000-1234')->set('password', 'password123')->call('login')
+it('el cliente entra con su correo (sin importar mayúsculas o espacios)', function () {
+    Livewire::test(ClientAuth::class)->set('identifier', '  ANA@correo.test ')->set('password', 'password123')->call('login')
         ->assertHasNoErrors()->assertRedirect(route('client.home'));
-    expect(Auth::guard('client')->id())->toBe($this->client->id);
-
-    Auth::guard('client')->logout();
-    Livewire::test(ClientAuth::class)->set('identifier', '01234567-8')->set('password', 'password123')->call('login')
-        ->assertHasNoErrors();
     expect(Auth::guard('client')->id())->toBe($this->client->id);
 });
 
-it('con correo o clave equivocada no entra y no dice si la cuenta existe', function () {
-    Livewire::test(ClientAuth::class)->set('identifier', 'ana@correo.test')->set('password', 'password123')->call('login')
+it('con teléfono, clave equivocada o correo inexistente no entra y no dice si la cuenta existe', function () {
+    Livewire::test(ClientAuth::class)->set('identifier', '7000-1234')->set('password', 'password123')->call('login')
         ->assertHasErrors(['identifier']);
-    Livewire::test(ClientAuth::class)->set('identifier', '7000-1234')->set('password', 'otra-clave1')->call('login')
+    Livewire::test(ClientAuth::class)->set('identifier', 'ana@correo.test')->set('password', 'otra-clave1')->call('login')
         ->assertHasErrors(['identifier']);
-    Livewire::test(ClientAuth::class)->set('identifier', '7999-9999')->set('password', 'otra-clave1')->call('login')
+    Livewire::test(ClientAuth::class)->set('identifier', 'nadie@correo.test')->set('password', 'otra-clave1')->call('login')
         ->assertHasErrors(['identifier']);
 
     expect(Auth::guard('client')->check())->toBeFalse();
@@ -92,84 +88,89 @@ it('con correo o clave equivocada no entra y no dice si la cuenta existe', funct
 
 it('bloquea la cuenta 5 minutos tras 5 claves equivocadas', function () {
     foreach (range(1, 5) as $i) {
-        Livewire::test(ClientAuth::class)->set('identifier', '7000-1234')->set('password', 'mala-clave'.$i)->call('login');
+        Livewire::test(ClientAuth::class)->set('identifier', 'ana@correo.test')->set('password', 'mala-clave'.$i)->call('login');
     }
 
-    Livewire::test(ClientAuth::class)->set('identifier', '7000-1234')->set('password', 'password123')->call('login')
+    Livewire::test(ClientAuth::class)->set('identifier', 'ana@correo.test')->set('password', 'password123')->call('login')
         ->assertHasErrors(['identifier']);
     expect(Auth::guard('client')->check())->toBeFalse();
 });
 
-it('el correo es obligatorio y no se permiten dos cuentas con el mismo teléfono', function () {
+it('registro sin DUI: nombre completo, correo obligatorio, un teléfono por cuenta y código al teléfono', function () {
     config(['saas.show_codes' => true]);
-    Mail::fake();
 
-    Livewire::test(ClientAuth::class)->set('mode', 'register')
-        ->set('name', 'Pedro Pérez Gómez')->set('dui', '00000001-8')->set('phone', '7555-1234')
-        ->set('password', 'clave1234')->set('password_confirmation', 'clave1234')
-        ->call('register')->assertHasErrors(['email' => 'required']);
+    $form = fn () => Livewire::test(ClientAuth::class)->set('mode', 'register')
+        ->set('name', 'Pedro Pérez Gómez')->set('phone', '7555-1234')->set('email', 'pedro@correo.test')
+        ->set('password', 'clave1234')->set('password_confirmation', 'clave1234');
 
-    Livewire::test(ClientAuth::class)->set('mode', 'register')
-        ->set('name', 'Pedro Pérez Gómez')->set('dui', '00000001-8')->set('phone', '7000-1234')
-        ->set('password', 'clave1234')->set('password_confirmation', 'clave1234')
-        ->call('register')->assertHasErrors(['phone']);
+    $form()->set('email', '')->call('register')->assertHasErrors(['email' => 'required']);
+    $form()->set('name', 'Pedrito')->call('register')->assertHasErrors(['name']);
+    $form()->set('phone', '7000-1234')->call('register')->assertHasErrors(['phone']);
 
-    Livewire::test(ClientAuth::class)->set('mode', 'register')
-        ->set('name', 'Pedro Pérez Gómez')->set('dui', '00000001-8')->set('phone', '7555-1234')->set('email', 'pedro@correo.test')
-        ->set('password', 'clave1234')->set('password_confirmation', 'clave1234')
-        ->call('register')->assertHasNoErrors()->assertRedirect(route('client.verify'));
+    $form()->set('name', 'pedro   PÉREZ gómez')->call('register')->assertHasNoErrors()->assertRedirect(route('client.verify'));
 
-    $pedro = ClientAccount::where('phone', '+50375551234')->first();
-    expect($pedro->email)->toBe('pedro@correo.test')->and($pedro->isVerified())->toBeFalse();
+    $pedro = ClientAccount::where('email', 'pedro@correo.test')->first();
+    expect($pedro->name)->toBe('Pedro Pérez Gómez')
+        ->and($pedro->dui)->toBeNull()
+        ->and($pedro->isVerified())->toBeFalse()
+        ->and(session('demo_codes'))->toHaveKey('telefono')->not->toHaveKey('correo');
 
-    // Sin confirmar, la app lo manda a poner los códigos.
     $this->get('/mi/citas')->assertRedirect('/mi/verificar');
-    $this->get('/mi/verificar')->assertOk()->assertSee('Confirme que es usted');
+    $this->get('/mi/verificar')->assertOk()->assertSee('Le enviamos un código de 6 números a su teléfono');
 
-    // Código equivocado: avisa cuántos intentos quedan.
-    Livewire::test(ClientVerify::class)->set('emailCode', '000000')->set('phoneCode', session('demo_codes.telefono'))
-        ->call('verifyCodes')->assertHasErrors(['emailCode']);
-    expect($pedro->fresh()->phone_verified_at)->not->toBeNull()->and($pedro->fresh()->email_verified_at)->toBeNull();
-
-    Livewire::test(ClientVerify::class)->set('emailCode', session('demo_codes.correo'))
+    Livewire::test(ClientVerify::class)->set('phoneCode', '000000')->call('verifyCodes')->assertHasErrors(['phoneCode']);
+    Livewire::test(ClientVerify::class)->set('phoneCode', session('demo_codes.telefono'))
         ->call('verifyCodes')->assertHasNoErrors()->assertRedirect(route('client.home'));
+
     expect($pedro->fresh()->isVerified())->toBeTrue();
     $this->get('/mi/citas')->assertOk();
 });
 
-it('en la demostración acepta cualquier DUI de 9 dígitos; en producción revisa el verificador', function () {
-    config(['saas.demo' => true]);
-    expect(Dui::isValid('12345678-9'))->toBeTrue()
-        ->and(Dui::normalize('123456789'))->toBe('12345678-9')
-        ->and(Dui::isValid('1234567'))->toBeFalse();
-
-    config(['saas.demo' => false]);
-    expect(Dui::isValid('12345678-9'))->toBeFalse();
+it('exige nombre completo: «Juanjo» o «Cliente» no sirven', function () {
+    foreach (['Juanjo', 'Mari', 'Cliente Uno', 'J. Pérez', 'Ana123 Rivas', ''] as $bad) {
+        expect(FullName::isValid($bad))->toBeFalse($bad);
+    }
+    foreach (['Juan José Pérez López', 'María de los Ángeles Rivas', 'Ana Rivas'] as $ok) {
+        expect(FullName::isValid($ok))->toBeTrue($ok);
+    }
 });
 
-it('las páginas de registro traen el formato automático del DUI y del teléfono', function () {
-    $this->get('/mi/registro')->assertOk()->assertSee('data-mask="dui"', false)->assertSee('data-mask="phone"', false);
-    $this->get('/mi/entrar')->assertOk()->assertSee('data-mask="dui-or-phone"', false);
+it('las cuentas antiguas con apodo deben completar su nombre para seguir', function () {
+    $this->client->forceFill(['name' => 'Juanjo'])->save();
+    $this->actingAs($this->client, 'client');
+
+    $this->get('/mi/citas')->assertRedirect('/mi/completar-nombre');
+
+    Livewire::test(ClientCompleteName::class)->set('name', 'Juanjo')->call('save')->assertHasErrors(['name']);
+    Livewire::test(ClientCompleteName::class)->set('name', 'Juan José Martínez Rivas')->call('save')->assertHasNoErrors();
+
+    expect($this->client->fresh()->name)->toBe('Juan José Martínez Rivas');
+    $this->get('/mi/citas')->assertOk();
+});
+
+it('registro sin DUI y entrada con correo en las pantallas', function () {
+    $this->get('/mi/registro')->assertOk()->assertDontSee('DUI')->assertSee('data-mask="phone"', false)->assertSee('Nombre completo');
+    $this->get('/mi/entrar')->assertOk()->assertSee('Correo electrónico')->assertDontSee('DUI');
 });
 
 it('los códigos vencen, tienen límite de intentos y de reenvíos', function () {
     Mail::fake();
-    $c = ClientAccount::create(['name' => 'Luz Mena', 'email' => 'luz@correo.test', 'phone' => '+50376543210', 'dui' => '00000001-8', 'password' => 'clave1234']);
+    $c = ClientAccount::create(['name' => 'Luz Mena', 'email' => 'luz@correo.test', 'phone' => '+50376543210', 'password' => 'clave1234']);
     $svc = app(ClientVerification::class);
 
     $codes = $svc->send($c);
-    expect($codes)->toHaveKeys(['correo', 'telefono'])
+    expect($codes)->toHaveKey('telefono')->not->toHaveKey('correo')
         ->and($svc->send($c))->toBeString(); // reenviar en menos de 60 s: espere
 
     foreach (range(1, 5) as $i) {
-        $svc->verify($c, '999999', null);
+        $svc->verify($c, null, '999999');
     }
-    expect($svc->verify($c, $codes['correo'], null)['correo'])->toContain('Demasiados intentos');
+    expect($svc->verify($c, null, $codes['telefono'])['telefono'])->toContain('Demasiados intentos');
 
     $this->travel(61)->seconds();
     $codes = $svc->send($c);
     $this->travel(16)->minutes();
-    expect($svc->verify($c, $codes['correo'], $codes['telefono']))->toHaveKey('correo')
+    expect($svc->verify($c, null, $codes['telefono']))->toHaveKey('telefono')
         ->and($c->fresh()->isVerified())->toBeFalse();
 });
 

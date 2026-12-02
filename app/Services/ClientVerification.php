@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Mail\VerificationCodeMail;
 use App\Models\ClientAccount;
 use App\Support\Phone;
 use Illuminate\Http\Client\ConnectionException;
@@ -10,11 +9,12 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
- * Códigos de 6 dígitos para confirmar que el correo y el teléfono son del cliente.
+ * Código de 6 dígitos al teléfono del cliente para confirmar que el número es suyo.
+ * Se envía por WhatsApp (plantilla de autenticación de Meta, ~$0.01) y, si WhatsApp no está
+ * configurado o falla, por SMS (Twilio, ~$0.10).
  * Se guardan cifrados, vencen en 15 minutos y permiten 5 intentos.
  */
 class ClientVerification
@@ -50,18 +50,9 @@ class ClientVerification
 
         $codes = [];
 
-        if (! $client->email_verified_at && $client->email) {
-            $codes[self::EMAIL] = $this->issue($client, self::EMAIL);
-            try {
-                Mail::to($client->email)->send(new VerificationCodeMail($client, $codes[self::EMAIL]));
-            } catch (\Throwable $e) {
-                report($e);
-            }
-        }
-
         if (! $client->phone_verified_at) {
             $codes[self::PHONE] = $this->issue($client, self::PHONE);
-            $this->sendWhatsapp($client->phone, $codes[self::PHONE]);
+            $this->deliver($client->phone, $codes[self::PHONE]);
         }
 
         return $codes;
@@ -88,14 +79,14 @@ class ClientVerification
     {
         $errors = [];
 
-        foreach ([self::EMAIL => [$emailCode, 'email_verified_at'], self::PHONE => [$phoneCode, 'phone_verified_at']] as $channel => [$input, $column]) {
+        foreach ([self::PHONE => [$phoneCode, 'phone_verified_at']] as $channel => [$input, $column]) {
             if ($client->{$column}) {
                 continue;
             }
 
             $row = DB::table('client_verification_codes')->where('client_account_id', $client->id)->where('channel', $channel)->first();
             $input = preg_replace('/\D/', '', (string) $input);
-            $label = $channel === self::EMAIL ? 'del correo' : 'del WhatsApp';
+            $label = 'del teléfono';
 
             if (! $row) {
                 $errors[$channel] = "Pida un código nuevo {$label}.";
@@ -118,15 +109,58 @@ class ClientVerification
         return $errors;
     }
 
+    /** WhatsApp primero; si no está configurado o falla, SMS. En desarrollo/demostración solo se registra. */
+    protected function deliver(string $phone, string $code): string
+    {
+        if (config('whatsapp.fake') && ! config('services.twilio.sid')) {
+            logger()->info('[Código simulado] Verificación de teléfono', ['to' => $phone]);
+
+            return 'simulado';
+        }
+
+        if (! config('whatsapp.fake') && $this->sendWhatsapp($phone, $code)) {
+            return 'whatsapp';
+        }
+
+        return $this->sendSms($phone, $code) ? 'sms' : 'fallido';
+    }
+
+    /** SMS con Twilio (respaldo). */
+    protected function sendSms(string $phone, string $code): bool
+    {
+        $sid = config('services.twilio.sid');
+        $token = config('services.twilio.token');
+        $from = config('services.twilio.from');
+
+        if (! $sid || ! $token || ! $from) {
+            logger()->warning('[SMS] Twilio no está configurado; no se envió el código.', ['to' => $phone]);
+
+            return false;
+        }
+
+        try {
+            Http::asForm()->withBasicAuth($sid, $token)->timeout(15)
+                ->post("https://api.twilio.com/2010-04-01/Accounts/{$sid}/Messages.json", [
+                    'To' => $phone,
+                    'From' => $from,
+                    'Body' => "{$code} es su código de ".config('saas.name').'. Vence en '.self::MINUTES.' minutos. No lo comparta con nadie.',
+                ])->throw();
+
+            return true;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return false;
+        }
+    }
+
     /** Código por WhatsApp desde el número de la plataforma (plantilla de autenticación de Meta). */
-    protected function sendWhatsapp(string $phone, string $code): void
+    protected function sendWhatsapp(string $phone, string $code): bool
     {
         $cfg = config('whatsapp.platform');
 
-        if (config('whatsapp.fake') || empty($cfg['phone_number_id']) || empty($cfg['access_token'])) {
-            logger()->info('[WhatsApp simulado] Código de verificación', ['to' => $phone]);
-
-            return;
+        if (empty($cfg['phone_number_id']) || empty($cfg['access_token'])) {
+            return false;
         }
 
         try {
@@ -144,12 +178,16 @@ class ClientVerification
                         ],
                     ],
                 ])->throw();
+
+            return true;
         } catch (ConnectionException|RequestException $e) {
             report($e);
+
+            return false;
         }
     }
 
-    /** En la demostración no hay correo ni WhatsApp reales: se muestran los códigos en pantalla. */
+    /** En la demostración no hay WhatsApp ni SMS reales: el código se muestra en pantalla. */
     public static function showCodesOnScreen(): bool
     {
         return (bool) config('saas.show_codes', config('saas.demo'));
