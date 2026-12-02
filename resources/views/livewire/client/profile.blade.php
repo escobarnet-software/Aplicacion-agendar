@@ -14,7 +14,7 @@
             @foreach ([['name', 'Nombre completo', 'text', 'name'], ['phone', 'WhatsApp', 'tel', 'tel-national'], ['email', 'Correo electrónico', 'email', 'email']] as [$f, $label, $type, $auto])
                 <div>
                     <label for="{{ $f }}" class="mb-1.5 block text-sm font-medium">{{ $label }}</label>
-                    <input id="{{ $f }}" type="{{ $type }}" wire:model="{{ $f }}" autocomplete="{{ $auto }}" @if ($f === 'phone') inputmode="numeric" data-mask="phone" maxlength="9" @endif class="field" @error($f) aria-invalid="true" aria-describedby="{{ $f }}-e" @enderror>
+                    <input id="{{ $f }}" type="{{ $type }}" wire:model="{{ $f }}" autocomplete="{{ $auto }}" @if ($f === 'phone') inputmode="numeric" data-mask="phone" @endif class="field" @error($f) aria-invalid="true" aria-describedby="{{ $f }}-e" @enderror>
                     @error($f)<p id="{{ $f }}-e" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
                 </div>
             @endforeach

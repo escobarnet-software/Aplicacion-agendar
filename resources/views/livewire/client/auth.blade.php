@@ -18,7 +18,7 @@
                     <div>
                         <label for="{{ $f }}" class="mb-1.5 block text-sm font-medium">{{ $label }}</label>
                         <input id="{{ $f }}" type="{{ $type }}" wire:model="{{ $f }}" autocomplete="{{ $auto }}" @if ($ph) placeholder="{{ $ph }}" @endif
-                            @if ($f === 'dui') inputmode="numeric" data-mask="dui" maxlength="10" @elseif ($f === 'phone') inputmode="numeric" data-mask="phone" maxlength="9" @endif class="field" @error($f) aria-invalid="true" aria-describedby="{{ $f }}-e" @enderror>
+                            @if ($f === 'dui') inputmode="numeric" data-mask="dui" @elseif ($f === 'phone') inputmode="numeric" data-mask="phone" @endif class="field" @error($f) aria-invalid="true" aria-describedby="{{ $f }}-e" @enderror>
                         @error($f)<p id="{{ $f }}-e" class="mt-1.5 text-sm text-rose-700">{{ $message }}</p>@enderror
                         @if ($f === 'dui')<p class="mt-1.5 text-sm text-slate-600">El guion se pone solo. @if (config('saas.demo'))En esta demostración sirve cualquier DUI de 9 dígitos.@endif</p>@endif
                         @if ($f === 'password')<p class="mt-1.5 text-sm text-slate-600">Mínimo 8 caracteres, con letras y números.</p>@endif
@@ -31,7 +31,7 @@
             <form wire:submit="login" class="mt-6 grid gap-4" novalidate>
                 <div>
                     <label for="identifier" class="mb-1.5 block text-sm font-medium">Teléfono o DUI</label>
-                    <input id="identifier" type="text" wire:model="identifier" autocomplete="username" inputmode="numeric" data-mask="dui-or-phone" maxlength="10" placeholder="7000-0000 o 01234567-8" class="field" @error('identifier') aria-invalid="true" aria-describedby="identifier-e" @enderror>
+                    <input id="identifier" type="text" wire:model="identifier" autocomplete="username" inputmode="numeric" data-mask="dui-or-phone" placeholder="7000-0000 o 01234567-8" class="field" @error('identifier') aria-invalid="true" aria-describedby="identifier-e" @enderror>
                     @error('identifier')<p id="identifier-e" class="mt-1.5 text-sm text-rose-700" role="alert">{{ $message }}</p>@enderror
                 </div>
                 <div>
